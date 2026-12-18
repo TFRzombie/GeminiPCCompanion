@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini PC Companion</title>
+<link rel="stylesheet" href="/shared/shared.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><i id="brandIco"></i><div><b id="brandName">Gemini PC</b><small>Companion</small></div></div>
+    <nav id="nav"></nav>
+    <div class="sidefoot"><span class="dot" id="connDot"></span><span id="connText">Connecting…</span></div>
+  </aside>
+  <main class="content">
+    <header class="pagehead"><h1 id="pageTitle"></h1><div class="headact" id="headAct"></div></header>
+    <div id="page"></div>
+  </main>
+</div>
+<div id="approvalModal"></div>
+<div id="toasts"></div>
+<script src="/shared/core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

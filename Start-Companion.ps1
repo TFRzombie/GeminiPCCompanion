@@ -1,0 +1,24 @@
+# Builds (first time or after code changes) and starts Gemini PC Companion.
+#   .\Start-Companion.ps1              build if needed, start, open the main app
+#   .\Start-Companion.ps1 -Background  start in the tray only
+#   .\Start-Companion.ps1 -Publish     make a standalone build in .\dist (no SDK needed to run it)
+param([switch]$Background, [switch]$Publish, [switch]$Rebuild)
+$ErrorActionPreference = 'Stop'
+$proj = Join-Path $PSScriptRoot 'src\Companion\Companion.csproj'
+
+if ($Publish) {
+    dotnet publish $proj -c Release -r win-x64 --self-contained false -o (Join-Path $PSScriptRoot 'dist')
+    Write-Host "Published to $(Join-Path $PSScriptRoot 'dist')\GeminiPCCompanion.exe"
+    return
+}
+
+$exe = Join-Path $PSScriptRoot 'src\Companion\bin\Release\net9.0-windows10.0.19041.0\GeminiPCCompanion.exe'
+if ($Rebuild -or -not (Test-Path $exe)) {
+    if (Get-Process GeminiPCCompanion -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) {
+        Write-Host 'Quit the companion from its tray icon first, then run this again.'; return
+    }
+    dotnet build $proj -c Release -nologo -v q
+}
+if ($Background) { Start-Process -FilePath $exe -ArgumentList '--background' -WorkingDirectory (Split-Path $exe) }
+else { Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) }
+Write-Host 'Gemini PC Companion started. It lives in the system tray (right-click it for the pairing code).'

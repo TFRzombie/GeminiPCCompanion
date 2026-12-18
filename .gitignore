@@ -1,0 +1,22 @@
+# .NET build output
+bin/
+obj/
+dist/
+*.user
+*.suo
+.vs/
+
+# Android build output
+android/build/
+android/.gradle/
+android/app/build/
+android/local.properties
+*.keystore
+
+# Release packages
+*.zip
+*.apk
+
+# OS files
+.DS_Store
+Thumbs.db

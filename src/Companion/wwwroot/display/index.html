@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Gemini PC Companion · Display</title>
+<link rel="stylesheet" href="/shared/shared.css">
+<link rel="stylesheet" href="display.css">
+</head>
+<body>
+<div id="stage" data-ai="ready">
+  <header class="top">
+    <div class="logo"><i id="icLogo"></i><span id="projName">GEMINI PC</span></div>
+    <div class="modechip" id="modeChip">—</div>
+    <div class="topstats" id="topStats"></div>
+    <div class="topbtns">
+      <button class="tbtn" id="btnClock" title="Clock"></button>
+      <button class="tbtn" id="btnDiag" title="Diagnose"></button>
+      <button class="tbtn" id="btnApp" title="Open main app"></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <div id="grid"></div>
+    <div id="clockScreen" class="clockscreen"></div>
+    <div id="expand" class="expand"><div class="xin" id="xin"></div><div class="xbar"><i id="xbar"></i></div></div>
+  </main>
+
+  <footer class="strip" id="strip"></footer>
+
+  <div id="notifyStack"></div>
+  <div id="alertBar"></div>
+  <div id="approvalLayer"></div>
+  <div id="toast"></div>
+  <div id="offline"><b>Companion offline</b><span>Reconnecting…</span></div>
+</div>
+<script src="/shared/core.js"></script>
+<script src="widgets.js"></script>
+<script src="panels.js"></script>
+<script src="display.js"></script>
+</body>
+</html>

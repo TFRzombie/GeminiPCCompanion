@@ -1,0 +1,248 @@
+using System.Diagnostics;
+using System.Net.NetworkInformation;
+using Companion.Core;
+using Companion.Monitoring;
+
+namespace Companion.Integrations;
+
+/// <summary>
+/// The phone over USB (adb): its status, and its mobile data as internet for the PC through USB tethering.
+/// Only fixed adb commands are ever run (status reads and the USB tethering function), never anything
+/// built from user or AI text. Modes: off, backup (tether only while the PC's own internet is down), on.
+/// </summary>
+public sealed class PhoneLink : BackgroundService
+{
+    private readonly ConfigStore _cfg;
+    private readonly Hub _hub;
+    private readonly NetworkProbe _probe;
+    private DateTimeOffset? _downSince, _wifiBackSince;
+    private bool _autoOn, _ours;
+    private DateTimeOffset _lastFail = DateTimeOffset.MinValue;
+
+    private readonly Pairing _pairing;
+    public PhoneLink(ConfigStore cfg, Hub hub, NetworkProbe probe, Pairing pairing) { _cfg = cfg; _hub = hub; _probe = probe; _pairing = pairing; }
+    public const string AppPackage = "com.geminipc.deck";
+
+    /// <summary>The deck app APK shipped next to the companion (built from /android), if present.</summary>
+    public static string? ApkPath()
+    {
+        foreach (var f in new[] { Path.Combine(AppContext.BaseDirectory, "android", "GeminiDeck.apk"), Path.Combine(AppContext.BaseDirectory, @"..\..\..\..\..\android\build\GeminiDeck.apk") })
+            if (File.Exists(f)) return Path.GetFullPath(f);
+        return null;
+    }
+
+    public sealed record SetupStep(string Name, bool Ok, string Detail);
+
+    /// <summary>
+    /// One-click setup of a phone plugged in by USB: display link over the cable (no Wi-Fi or firewall needed),
+    /// screen stays on while charging, landscape, the deck app installed (when the APK is available), and the
+    /// display opened and paired. Every command is fixed; nothing comes from user or AI text.
+    /// </summary>
+    public async Task<List<SetupStep>> SetupPhone(bool installApp)
+    {
+        var steps = new List<SetupStep>();
+        var st = await Refresh();
+        if (!st.Connected) { steps.Add(new("Phone connected by USB", false, st.Problem ?? "Not connected")); return steps; }
+        var s = $"-s {st.Serial}";
+        steps.Add(new("Phone connected by USB", true, $"{st.Model} · Android {st.Android}"));
+        var port = _cfg.Current.Server.Port;
+        var rev = await Adb($"{s} reverse tcp:{port} tcp:{port}");
+        steps.Add(new("Display link over the USB cable", rev != null, rev != null ? $"The phone reaches the PC at localhost:{port} through the cable" : "adb reverse failed"));
+        var awake = await Adb($"{s} shell settings put global stay_on_while_plugged_in 7");
+        steps.Add(new("Screen stays on while charging", awake != null, "Android setting: Stay awake while plugged in"));
+        var r1 = await Adb($"{s} shell settings put system accelerometer_rotation 0");
+        var r2 = await Adb($"{s} shell settings put system user_rotation 1");
+        steps.Add(new("Landscape, rotation locked", r1 != null && r2 != null, "Auto-rotate off, turned sideways"));
+        var hasApp = (await Adb($"{s} shell pm list packages {AppPackage}") ?? "").Contains(AppPackage);
+        var apk = ApkPath();
+        if (installApp && apk != null)
+        {
+            var inst = await Adb($"{s} install -r \"{apk}\"", 120000);
+            hasApp = inst?.Contains("Success") == true;
+            steps.Add(new("Deck app installed", hasApp, hasApp ? "Gemini Deck app on the phone" : "Install failed: " + (inst ?? "no answer")));
+        }
+        else if (!hasApp) steps.Add(new("Deck app installed", false, apk == null ? "The APK isn't built yet, so the display opens in Chrome instead" : "Skipped"));
+        var code = _pairing.NewCode();
+        var url = $"http://localhost:{port}/pair?code={code}&next=/display/";
+        var open = hasApp
+            ? await Adb($"{s} shell am start -n {AppPackage}/.MainActivity -d '{url}'")
+            : await Adb($"{s} shell am start -a android.intent.action.VIEW -d '{url}' com.android.chrome");
+        await Task.Delay(2500); // the browser can reset rotation as it opens; set it again
+        await Adb($"{s} shell settings put system accelerometer_rotation 0"); await Adb($"{s} shell settings put system user_rotation 1");
+        steps.Add(new("Display opened and paired", open != null && !open.Contains("Error"), hasApp ? "Opened in the Gemini Deck app" : "Opened in Chrome. Use ⋮ → Add to Home screen for an icon."));
+        _cfg.Update(c => c.Phone.UsbDisplay = true);
+        Log.Info("Phone set up over USB: " + string.Join(", ", steps.Select(x => x.Name + "=" + x.Ok)));
+        return steps;
+    }
+
+    private DateTimeOffset _reverseAt;
+    /// <summary>adb reverse is lost when the cable is replugged; put it back.</summary>
+    private async Task KeepReverse(Status st)
+    {
+        if (!_cfg.Current.Phone.UsbDisplay || (DateTimeOffset.Now - _reverseAt).TotalSeconds < 15) return;
+        _reverseAt = DateTimeOffset.Now;
+        var port = _cfg.Current.Server.Port;
+        var list = await Adb($"-s {st.Serial} reverse --list") ?? "";
+        if (!list.Contains($"tcp:{port}")) await Adb($"-s {st.Serial} reverse tcp:{port} tcp:{port}");
+    }
+
+    public sealed record Status(bool AdbFound, string? AdbPath, bool Connected, string? Serial, string? Model, string? Android, int? Battery, bool Charging,
+        string? Carrier, string? NetworkType, bool Tethering, string? TetherAdapter, bool TetherHasInternet, string Mode, bool AutoOn, string? Problem, string? LastAction);
+    public Status Latest { get; private set; } = new(false, null, false, null, null, null, null, false, null, null, false, null, false, "off", false, "Starting", null);
+    private string? _lastAction;
+    private int _adbCrashes; private DateTimeOffset _adbPauseUntil;
+    private DateTimeOffset _detailsAt; private (int? level, bool charging, string? carrier, string? ntype, string funcs) _details;
+    private string? _model, _android, _serialCached;
+
+    public string? AdbExe
+    {
+        get
+        {
+            var p = _cfg.Current.Phone.AdbPath;
+            if (!string.IsNullOrWhiteSpace(p) && File.Exists(p)) return p;
+            foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
+                try { var f = Path.Combine(dir.Trim(), "adb.exe"); if (dir.Length > 0 && File.Exists(f)) return f; } catch { }
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var sdk = Path.Combine(local, @"Android\Sdk\platform-tools\adb.exe");
+            if (File.Exists(sdk)) return sdk;
+            var winget = Path.Combine(local, @"Microsoft\WinGet\Packages");
+            try { if (Directory.Exists(winget)) return Directory.EnumerateFiles(winget, "adb.exe", SearchOption.AllDirectories).FirstOrDefault(); } catch { }
+            return null;
+        }
+    }
+
+    private async Task<string?> Adb(string args, int timeoutMs = 6000)
+    {
+        var exe = AdbExe; if (exe == null) return null;
+        // If adb keeps crashing (it did ~600 times an hour on one bad night), stop launching it for a while
+        // instead of crashing again every few seconds: 15 s, 30 s, 1 min … up to 10 min.
+        if (DateTimeOffset.Now < _adbPauseUntil) return null;
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(exe, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true })!;
+            var outTask = p.StandardOutput.ReadToEndAsync();
+            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } return null; }
+            if (p.ExitCode < 0 || (uint)p.ExitCode >= 0xC0000000)
+            {
+                _adbCrashes++;
+                var wait = TimeSpan.FromSeconds(Math.Min(600, 15 * Math.Pow(2, Math.Min(6, _adbCrashes - 1))));
+                _adbPauseUntil = DateTimeOffset.Now + wait;
+                Log.Warn($"adb crashed (0x{(uint)p.ExitCode:X8}); pausing phone checks for {wait.TotalSeconds:0} s");
+                return null;
+            }
+            _adbCrashes = 0;
+            return (await outTask).Trim();
+        }
+        catch { return null; }
+    }
+
+    /// <summary>The PC-side network adapter that the phone's USB tethering creates, when it is up.</summary>
+    public static NetworkInterface? TetherInterface() => NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n =>
+        n.OperationalStatus == OperationalStatus.Up &&
+        (n.Description.Contains("Remote NDIS", StringComparison.OrdinalIgnoreCase) || n.Description.Contains("UsbNcm", StringComparison.OrdinalIgnoreCase) || n.Description.Contains("NCM", StringComparison.Ordinal)));
+
+    public async Task<string> SetTether(bool on, string why)
+    {
+        var st = await Refresh();
+        if (!st.Connected) return "The phone isn't connected over USB with USB debugging allowed, so I can't switch its internet.";
+        if (on == st.Tethering) return on ? "Phone internet is already on." : "Phone internet is already off.";
+        await Adb($"-s {st.Serial} shell svc usb setFunctions {(on ? "rndis" : "")}".TrimEnd());
+        _detailsAt = default; // re-read USB mode on the next pass
+        _lastAction = $"{DateTimeOffset.Now:t} {(on ? "turned on" : "turned off")} ({why})";
+        Log.Info("Phone internet " + (on ? "on" : "off") + ": " + why);
+        for (var i = 0; i < 12; i++)
+        {
+            await Task.Delay(1000);
+            if ((TetherInterface() != null) == on) break;
+        }
+        var after = await Refresh();
+        _ours = on && after.Tethering;
+        if (on && !after.Tethering) _lastFail = DateTimeOffset.Now;
+        if (on && !after.Tethering) return "I asked the phone to share its internet over USB, but no tethering connection appeared on the PC. Your carrier may block tethering, or the phone may need you to allow it.";
+        return on ? "Phone internet is on: the PC can now use the phone's mobile data over USB." : "Phone internet is off.";
+    }
+
+    public async Task<Status> Refresh()
+    {
+        var mode = _cfg.Current.Phone.TetherMode;
+        var exe = AdbExe;
+        var tif = TetherInterface();
+        var tetherNet = tif != null && tif.GetIPProperties().GatewayAddresses.Any();
+        if (exe == null)
+            return Latest = new(false, null, false, null, null, null, null, false, null, null, tif != null, tif?.Name, tetherNet, mode, _autoOn,
+                "adb (Android platform tools) is not installed, so the PC can't talk to the phone over USB.", _lastAction);
+        var devices = await Adb("devices") ?? "";
+        var lines = devices.Split('\n').Skip(1).Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var ok = lines.FirstOrDefault(l => l.EndsWith("\tdevice"));
+        var unauthorized = lines.Any(l => l.EndsWith("unauthorized"));
+        if (ok == null)
+            return Latest = new(true, exe, false, null, null, null, null, false, null, null, tif != null, tif?.Name, tetherNet, mode, _autoOn,
+                unauthorized ? "The phone is asking to allow USB debugging. Unlock it and tap Allow." : "No phone connected over USB (or USB debugging is off).", _lastAction);
+        var serial = ok.Split('\t')[0];
+        if (serial != _serialCached) { _serialCached = serial; _model = await Adb($"-s {serial} shell getprop ro.product.model"); _android = await Adb($"-s {serial} shell getprop ro.build.version.release"); }
+        // Battery, carrier and USB mode change slowly: read them every 30 s (and right after we change tethering),
+        // not on every 5 s pass, so adb is started far less often.
+        if ((DateTimeOffset.Now - _detailsAt).TotalSeconds >= 30)
+        {
+            _detailsAt = DateTimeOffset.Now;
+            var batt = await Adb($"-s {serial} shell dumpsys battery") ?? "";
+            int? lvl = int.TryParse(batt.Split('\n').FirstOrDefault(l => l.Trim().StartsWith("level:"))?.Split(':')[1].Trim(), out var lv) ? lv : null;
+            _details = (lvl, batt.Contains("AC powered: true") || batt.Contains("USB powered: true"),
+                (await Adb($"-s {serial} shell getprop gsm.operator.alpha"))?.Split(',').FirstOrDefault(x => x.Length > 0),
+                (await Adb($"-s {serial} shell getprop gsm.network.type"))?.Split(',').FirstOrDefault(x => x.Length > 0 && x != "Unknown"),
+                await Adb($"-s {serial} shell svc usb getFunctions") ?? "");
+        }
+        var (level, charging, carrier, ntype, funcs) = _details;
+        var tethering = tif != null || funcs.Contains("rndis") || funcs.Contains("ncm");
+        return Latest = new(true, exe, true, serial, _model, _android, level, charging, carrier, ntype, tethering, tif?.Name, tetherNet, mode, _autoOn, null, _lastAction);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        await Task.Delay(3000, ct);
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var st = await Refresh();
+                var mode = _cfg.Current.Phone.TetherMode;
+                if (st.Connected)
+                {
+                    await KeepReverse(st);
+                    var mayRetry = (DateTimeOffset.Now - _lastFail).TotalMinutes >= 2;
+                    if (mode == "on" && !st.Tethering && mayRetry) await SetTether(true, "always on");
+                    else if (mode == "off" && st.Tethering && _ours) { _autoOn = false; await SetTether(false, "mode set to off"); }
+                    else if (mode == "backup" && (st.Tethering || mayRetry)) await Backup(st);
+                }
+                _hub.Publish("phone", Latest);
+            }
+            catch (Exception ex) { Log.Warn("Phone link: " + ex.Message); }
+            try { await Task.Delay(5000, ct); } catch { }
+        }
+    }
+
+    private async Task Backup(Status st)
+    {
+        var p = _cfg.Current.Phone;
+        if (!st.Tethering)
+        {
+            // PC's own internet down long enough → turn the phone on.
+            if (!_probe.Latest.Internet) { _downSince ??= DateTimeOffset.Now; if ((DateTimeOffset.Now - _downSince.Value).TotalSeconds >= p.BackupAfterSec) { _autoOn = true; _downSince = null; await SetTether(true, "backup: PC internet down"); } }
+            else _downSince = null;
+            return;
+        }
+        if (!_autoOn) return; // turned on by hand: leave it
+        // Tethered by backup: turn off once the PC's own (non-phone) connection is back and healthy for a while.
+        if (await OwnConnectionHealthy()) { _wifiBackSince ??= DateTimeOffset.Now; if ((DateTimeOffset.Now - _wifiBackSince.Value).TotalSeconds >= p.RestoreAfterSec) { _autoOn = false; _wifiBackSince = null; await SetTether(false, "backup: PC internet back"); } }
+        else _wifiBackSince = null;
+    }
+
+    private static async Task<bool> OwnConnectionHealthy()
+    {
+        var own = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is NetworkInterfaceType.Wireless80211 or NetworkInterfaceType.Ethernet
+            && !n.Description.Contains("Remote NDIS", StringComparison.OrdinalIgnoreCase) && !n.Description.Contains("NCM") && n.GetIPProperties().GatewayAddresses.Any(g => g.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork));
+        var gw = own?.GetIPProperties().GatewayAddresses.FirstOrDefault(g => g.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.Address;
+        if (gw == null) return false;
+        try { using var ping = new Ping(); var r = await ping.SendPingAsync(gw, 1000); return r.Status == IPStatus.Success; } catch { return false; }
+    }
+}
