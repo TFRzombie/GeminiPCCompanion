@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 - 2026-12-18
+
+- Install guide: Step 1 now installs both .NET 9 runtimes in one command (`winget install Microsoft.DotNet.SDK.9`) or links to both runtime downloads, and explains the black console window: leave it open, closing it quits the app.
+- Install guide: the voice wake-word step now says to click **Save settings**; Wi-Fi setup uses the short address plus the 6-digit code; Samsung's Build number path is listed; Start with Windows notes that the folder path is remembered.
+- Android README uses the real button name.
+
 ## 1.0.3 - 2026-12-18
 
 - Rewrote the install guide as plain numbered steps with the exact button names: Windows app, phone over USB, phone over Wi-Fi, Gemini key, and optional extras (Start with Windows, PresentMon, voice, weather, Spotify, phone mobile data), plus a common-problems list.

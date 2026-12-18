@@ -1,7 +1,7 @@
 # Gemini Deck (Android app)
 
 A full-screen, always-on window onto the companion's mini display. It loads the display from the PC over
-the USB cable (`http://localhost:8787/display/`, linked by the PC's **Set up phone** button) or from a home
+the USB cable (`http://localhost:8787/display/`, linked by the PC's **Set up** button in **Deck control**) or from a home
 network address you type in. It keeps the screen on, hides the system bars, and stays in landscape.
 The microphone is only used when the display asks for it (tap to talk), and Android asks you first.
 
