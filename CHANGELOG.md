@@ -2,9 +2,9 @@
 
 ## 1.0.2 - 2026-12-18
 
-- Phone setup: adb errors are now caught and shown. A failed command no longer reports OK.
+- Phone setup: adb errors are now caught, shown on the failed step (including stay-awake and rotation), and tied to that run, so the background phone refresh can't overwrite them. A failed command no longer reports OK.
 - Phone setup: if Chrome is missing, the display opens in the default browser.
-- `Start-Companion.ps1 -Publish` now copies the Android APK and docs into `dist`, like the release zip.
+- `Start-Companion.ps1 -Publish` now clears `dist` first and copies the Android APK and docs into it, like the release zip.
 
 ## 1.0.1 - 2026-12-18
 

@@ -8,12 +8,14 @@ $proj = Join-Path $PSScriptRoot 'src\Companion\Companion.csproj'
 
 if ($Publish) {
     $dist = Join-Path $PSScriptRoot 'dist'
+    if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
     dotnet publish $proj -c Release -r win-x64 --self-contained false -o $dist
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     Remove-Item (Join-Path $dist '*.pdb') -ErrorAction SilentlyContinue
     Copy-Item (Join-Path $PSScriptRoot 'README.md'), (Join-Path $PSScriptRoot 'CHANGELOG.md') $dist
     $apk = Join-Path $PSScriptRoot 'android\build\GeminiDeck.apk'
     if (Test-Path $apk) { New-Item -ItemType Directory -Force (Join-Path $dist 'android') | Out-Null; Copy-Item $apk (Join-Path $dist 'android\GeminiDeck.apk') }
+    else { Write-Warning 'android\build\GeminiDeck.apk is missing: phone setup will open the display in a browser instead of installing the Deck app.' }
     Write-Host "Published to $dist\GeminiPCCompanion.exe"
     return
 }

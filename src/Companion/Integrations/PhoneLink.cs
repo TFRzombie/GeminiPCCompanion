@@ -33,6 +33,16 @@ public sealed class PhoneLink : BackgroundService
 
     public sealed record SetupStep(string Name, bool Ok, string Detail);
 
+    /// <summary>One adb call: its output when it worked, or why it failed. Kept per call so parallel work can't mix results.</summary>
+    private sealed record AdbOut(string Text, string? Error)
+    {
+        public bool Ok => Error == null;
+        /// <summary>Worked and printed no "Error…" line (am start reports failure that way with exit code 0).</summary>
+        public bool Clean => Error == null && !Text.Contains("Error", StringComparison.Ordinal);
+        public string Why => Error ?? (string.IsNullOrWhiteSpace(Text) ? "no answer" : Text.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? "no answer");
+        public static AdbOut Fail(string why) => new("", why);
+    }
+
     /// <summary>
     /// One-click setup of a phone plugged in by USB: display link over the cable (no Wi-Fi or firewall needed),
     /// screen stays on while charging, landscape, the deck app installed (when the APK is available), and the
@@ -47,30 +57,31 @@ public sealed class PhoneLink : BackgroundService
         steps.Add(new("Phone connected by USB", true, $"{st.Model} · Android {st.Android}"));
         var port = _cfg.Current.Server.Port;
         var rev = await Adb($"{s} reverse tcp:{port} tcp:{port}");
-        steps.Add(new("Display link over the USB cable", rev != null, rev != null ? $"The phone reaches the PC at localhost:{port} through the cable" : "adb reverse failed: " + (_adbError ?? "no answer")));
+        steps.Add(new("Display link over the USB cable", rev.Ok, rev.Ok ? $"The phone reaches the PC at localhost:{port} through the cable" : "adb reverse failed: " + rev.Why));
         var awake = await Adb($"{s} shell settings put global stay_on_while_plugged_in 7");
-        steps.Add(new("Screen stays on while charging", awake != null, "Android setting: Stay awake while plugged in"));
+        steps.Add(new("Screen stays on while charging", awake.Ok, awake.Ok ? "Android setting: Stay awake while plugged in" : "Couldn't change the setting: " + awake.Why));
         var r1 = await Adb($"{s} shell settings put system accelerometer_rotation 0");
         var r2 = await Adb($"{s} shell settings put system user_rotation 1");
-        steps.Add(new("Landscape, rotation locked", r1 != null && r2 != null, "Auto-rotate off, turned sideways"));
-        var hasApp = (await Adb($"{s} shell pm list packages {AppPackage}") ?? "").Contains(AppPackage);
+        var rot = r1.Ok ? r2 : r1;
+        steps.Add(new("Landscape, rotation locked", rot.Ok, rot.Ok ? "Auto-rotate off, turned sideways" : "Couldn't lock rotation: " + rot.Why));
+        var hasApp = (await Adb($"{s} shell pm list packages {AppPackage}")).Text.Contains(AppPackage);
         var apk = ApkPath();
         if (installApp && apk != null)
         {
             var inst = await Adb($"{s} install -r \"{apk}\"", 120000);
-            hasApp = inst?.Contains("Success") == true;
-            steps.Add(new("Deck app installed", hasApp, hasApp ? "Gemini Deck app on the phone" : "Install failed: " + (_adbError ?? (string.IsNullOrWhiteSpace(inst) ? "no answer" : inst))));
+            hasApp = inst.Ok && inst.Text.Contains("Success");
+            steps.Add(new("Deck app installed", hasApp, hasApp ? "Gemini Deck app on the phone" : "Install failed: " + inst.Why));
         }
         else if (!hasApp) steps.Add(new("Deck app installed", false, apk == null ? "The APK isn't built yet, so the display opens in Chrome instead" : "Skipped"));
         var code = _pairing.NewCode();
         var url = $"http://localhost:{port}/pair?code={code}&next=/display/";
-        string? open;
+        AdbOut open;
         var browser = "Chrome";
         if (hasApp) open = await Adb($"{s} shell am start -n {AppPackage}/.MainActivity -d '{url}'");
         else
         {
             open = await Adb($"{s} shell am start -a android.intent.action.VIEW -d '{url}' com.android.chrome");
-            if (open == null || open.Contains("Error"))
+            if (!open.Clean)
             {
                 browser = "the default browser";
                 open = await Adb($"{s} shell am start -a android.intent.action.VIEW -d '{url}'");
@@ -78,11 +89,12 @@ public sealed class PhoneLink : BackgroundService
         }
         await Task.Delay(2500); // the browser can reset rotation as it opens; set it again
         await Adb($"{s} shell settings put system accelerometer_rotation 0"); await Adb($"{s} shell settings put system user_rotation 1");
-        var opened = open != null && !open.Contains("Error");
-        var openDetail = !opened ? "Couldn't open the display: " + (_adbError ?? "am start failed")
-            : hasApp ? "Opened in the Gemini Deck app"
-            : browser == "Chrome" ? "Opened in Chrome. Use ⋮ → Add to Home screen for an icon."
-            : "Opened in " + browser + ". Add it to the home screen for an icon.";
+        var opened = open.Clean;
+        string openDetail;
+        if (!opened) openDetail = "Couldn't open the display: " + open.Why;
+        else if (hasApp) openDetail = "Opened in the Gemini Deck app";
+        else if (browser == "Chrome") openDetail = "Opened in Chrome. Use ⋮ → Add to Home screen for an icon.";
+        else openDetail = "Opened in the default browser. Add it to the home screen for an icon.";
         steps.Add(new("Display opened and paired", opened, openDetail));
         _cfg.Update(c => c.Phone.UsbDisplay = true);
         Log.Info("Phone set up over USB: " + string.Join(", ", steps.Select(x => x.Name + "=" + x.Ok)));
@@ -96,7 +108,7 @@ public sealed class PhoneLink : BackgroundService
         if (!_cfg.Current.Phone.UsbDisplay || (DateTimeOffset.Now - _reverseAt).TotalSeconds < 15) return;
         _reverseAt = DateTimeOffset.Now;
         var port = _cfg.Current.Server.Port;
-        var list = await Adb($"-s {st.Serial} reverse --list") ?? "";
+        var list = (await Adb($"-s {st.Serial} reverse --list")).Text;
         if (!list.Contains($"tcp:{port}")) await Adb($"-s {st.Serial} reverse tcp:{port} tcp:{port}");
     }
 
@@ -104,7 +116,7 @@ public sealed class PhoneLink : BackgroundService
         string? Carrier, string? NetworkType, bool Tethering, string? TetherAdapter, bool TetherHasInternet, string Mode, bool AutoOn, string? Problem, string? LastAction);
     public Status Latest { get; private set; } = new(false, null, false, null, null, null, null, false, null, null, false, null, false, "off", false, "Starting", null);
     private string? _lastAction;
-    private int _adbCrashes; private DateTimeOffset _adbPauseUntil; private string? _adbError;
+    private int _adbCrashes; private DateTimeOffset _adbPauseUntil;
     private DateTimeOffset _detailsAt; private (int? level, bool charging, string? carrier, string? ntype, string funcs) _details;
     private string? _model, _android, _serialCached;
 
@@ -125,39 +137,39 @@ public sealed class PhoneLink : BackgroundService
         }
     }
 
-    private async Task<string?> Adb(string args, int timeoutMs = 6000)
+    private async Task<AdbOut> Adb(string args, int timeoutMs = 6000)
     {
-        var exe = AdbExe; if (exe == null) return null;
+        var exe = AdbExe; if (exe == null) return AdbOut.Fail("adb is not installed");
         // If adb keeps crashing (it did ~600 times an hour on one bad night), stop launching it for a while
         // instead of crashing again every few seconds: 15 s, 30 s, 1 min … up to 10 min.
-        if (DateTimeOffset.Now < _adbPauseUntil) { _adbError = "adb is paused after repeated crashes"; return null; }
+        if (DateTimeOffset.Now < _adbPauseUntil) return AdbOut.Fail("adb is paused after repeated crashes");
         try
         {
             using var p = Process.Start(new ProcessStartInfo(exe, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true })!;
             var outTask = p.StandardOutput.ReadToEndAsync();
             var errTask = p.StandardError.ReadToEndAsync();
-            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } _adbError = "adb timed out"; return null; }
+            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } return AdbOut.Fail("adb timed out"); }
             if (p.ExitCode < 0 || (uint)p.ExitCode >= 0xC0000000)
             {
                 _adbCrashes++;
                 var wait = TimeSpan.FromSeconds(Math.Min(600, 15 * Math.Pow(2, Math.Min(6, _adbCrashes - 1))));
                 _adbPauseUntil = DateTimeOffset.Now + wait;
-                _adbError = $"adb crashed (0x{(uint)p.ExitCode:X8})";
-                Log.Warn($"{_adbError}; pausing phone checks for {wait.TotalSeconds:0} s");
-                return null;
+                var crash = $"adb crashed (0x{(uint)p.ExitCode:X8})";
+                Log.Warn($"{crash}; pausing phone checks for {wait.TotalSeconds:0} s");
+                return AdbOut.Fail(crash);
             }
             _adbCrashes = 0;
-            var text = ((await outTask) + "\n" + (await errTask)).Trim();
+            var outText = (await outTask).Trim();
+            var errText = (await errTask).Trim();
             if (p.ExitCode != 0)
             {
-                _adbError = text.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? $"adb exited with code {p.ExitCode}";
-                Log.Warn($"adb {args} failed: {_adbError}");
-                return null;
+                var why = (errText.Length > 0 ? errText : outText).Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? $"adb exited with code {p.ExitCode}";
+                Log.Warn($"adb {args} failed: {why}");
+                return AdbOut.Fail(why);
             }
-            _adbError = null;
-            return text;
+            return new AdbOut(outText, null);
         }
-        catch (Exception ex) { _adbError = ex.Message; return null; }
+        catch (Exception ex) { return AdbOut.Fail(ex.Message); }
     }
 
     /// <summary>The PC-side network adapter that the phone's USB tethering creates, when it is up.</summary>
@@ -195,7 +207,7 @@ public sealed class PhoneLink : BackgroundService
         if (exe == null)
             return Latest = new(false, null, false, null, null, null, null, false, null, null, tif != null, tif?.Name, tetherNet, mode, _autoOn,
                 "adb (Android platform tools) is not installed, so the PC can't talk to the phone over USB.", _lastAction);
-        var devices = await Adb("devices") ?? "";
+        var devices = (await Adb("devices")).Text;
         var lines = devices.Split('\n').Skip(1).Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
         var ok = lines.FirstOrDefault(l => l.EndsWith("\tdevice"));
         var unauthorized = lines.Any(l => l.EndsWith("unauthorized"));
@@ -203,18 +215,18 @@ public sealed class PhoneLink : BackgroundService
             return Latest = new(true, exe, false, null, null, null, null, false, null, null, tif != null, tif?.Name, tetherNet, mode, _autoOn,
                 unauthorized ? "The phone is asking to allow USB debugging. Unlock it and tap Allow." : "No phone connected over USB (or USB debugging is off).", _lastAction);
         var serial = ok.Split('\t')[0];
-        if (serial != _serialCached) { _serialCached = serial; _model = await Adb($"-s {serial} shell getprop ro.product.model"); _android = await Adb($"-s {serial} shell getprop ro.build.version.release"); }
+        if (serial != _serialCached) { _serialCached = serial; _model = (await Adb($"-s {serial} shell getprop ro.product.model")).Text; _android = (await Adb($"-s {serial} shell getprop ro.build.version.release")).Text; }
         // Battery, carrier and USB mode change slowly: read them every 30 s (and right after we change tethering),
         // not on every 5 s pass, so adb is started far less often.
         if ((DateTimeOffset.Now - _detailsAt).TotalSeconds >= 30)
         {
             _detailsAt = DateTimeOffset.Now;
-            var batt = await Adb($"-s {serial} shell dumpsys battery") ?? "";
+            var batt = (await Adb($"-s {serial} shell dumpsys battery")).Text;
             int? lvl = int.TryParse(batt.Split('\n').FirstOrDefault(l => l.Trim().StartsWith("level:"))?.Split(':')[1].Trim(), out var lv) ? lv : null;
             _details = (lvl, batt.Contains("AC powered: true") || batt.Contains("USB powered: true"),
-                (await Adb($"-s {serial} shell getprop gsm.operator.alpha"))?.Split(',').FirstOrDefault(x => x.Length > 0),
-                (await Adb($"-s {serial} shell getprop gsm.network.type"))?.Split(',').FirstOrDefault(x => x.Length > 0 && x != "Unknown"),
-                await Adb($"-s {serial} shell svc usb getFunctions") ?? "");
+                (await Adb($"-s {serial} shell getprop gsm.operator.alpha")).Text.Split(',').FirstOrDefault(x => x.Length > 0),
+                (await Adb($"-s {serial} shell getprop gsm.network.type")).Text.Split(',').FirstOrDefault(x => x.Length > 0 && x != "Unknown"),
+                (await Adb($"-s {serial} shell svc usb getFunctions")).Text);
         }
         var (level, charging, carrier, ntype, funcs) = _details;
         var tethering = tif != null || funcs.Contains("rndis") || funcs.Contains("ncm");
