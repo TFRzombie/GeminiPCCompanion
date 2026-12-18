@@ -5,6 +5,23 @@ the USB cable (`http://localhost:8787/display/`, linked by the PC's **Set up pho
 network address you type in. It keeps the screen on, hides the system bars, and stays in landscape.
 The microphone is only used when the display asks for it (tap to talk), and Android asks you first.
 
+## Install it on your phone (no building)
+
+You do not need Android Studio or any developer tool to use the app. The release zip of the
+Windows app already holds a built copy of the APK.
+
+1. Unzip `GeminiPCCompanion-win-x64.zip` on the PC and double-click `GeminiPCCompanion.exe`.
+2. On the phone, turn on **USB debugging**: **Settings → About phone** → tap **Build number**
+   7 times, then **Settings → System → Developer options** → turn on **USB debugging**.
+3. Plug the phone into the PC with a USB data cable. On the phone, tick **Always allow from this
+   computer** and tap **Allow** when asked.
+4. In the PC main app, click **Deck control** in the left sidebar, then click
+   **Set up (your phone's name)** in the **Set up a phone with a USB cable** box.
+5. Wait about 10 seconds. The PC installs the app, opens it, and the phone shows the display.
+
+Keep the cable plugged in while you use it. If the PC says **Waiting for a phone…**, see the
+"If the phone is not found" list in the main README.
+
 ## Build it on Windows (no Android Studio)
 
 1. Install a JDK 17 or newer (`java -version` should work in a terminal).

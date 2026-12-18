@@ -3,48 +3,206 @@
 A Windows companion app, a 1920×640 mini command-center display, and a Gemini voice/text assistant
 that can see and control this PC through a reviewed, permission-checked set of tools.
 
-## Download
+## Install it: step by step
 
-Get the latest builds from the [Releases page](../../releases/latest):
+Do the steps in order. You do not need to know how to code. Steps 1 to 4 give you the app, the
+display on your PC, and the display on your phone. Step 5 is optional extras.
 
-- **GeminiPCCompanion-win-x64.zip**: the Windows app. Unzip it and run `GeminiPCCompanion.exe`
-  (needs the .NET 9 Desktop Runtime). It includes the Android app at `android\GeminiDeck.apk` for
-  one-click phone setup.
-- **GeminiDeck.apk**: the Android mini-display app on its own. Sideload it on a phone or tablet.
+**What you need:** a Windows 10 or 11 PC (64-bit), and for the phone part, an Android phone with a
+USB data cable. A Gemini key is free and only needed for the assistant (chat and voice).
 
-## Run it
+### Step 1: Install the Windows app
+
+1. Open the [Releases page](https://github.com/TFRzombie/GeminiPCCompanion/releases/latest).
+2. Under **Assets**, click **GeminiPCCompanion-win-x64.zip**. Your browser downloads the file.
+3. Open your **Downloads** folder. Right-click the zip file and click **Extract All…**, then click
+   **Extract**. Do not run the app from inside the zip.
+4. Open the new folder (it is called `GeminiPCCompanion-win-x64`). You should see
+   `GeminiPCCompanion.exe`, `README.md`, and the folders `wwwroot` and `android`.
+   Tip: move this folder somewhere you will keep it (for example `Documents`) before the next step.
+5. Double-click **GeminiPCCompanion.exe**.
+   - If Windows shows **"Windows protected your PC"**: click **More info**, then **Run anyway**.
+     The app has no paid certificate, so Windows asks once.
+   - If Windows says **.NET Desktop Runtime 9** is missing: press the Windows key, type `cmd`, press
+     Enter. In the black window type `winget install Microsoft.DotNet.DesktopRuntime.9` and press
+     Enter. (Or download "Desktop Runtime 9" (x64) from https://dotnet.microsoft.com/download/dotnet/9.0
+     and run its installer.) Then double-click `GeminiPCCompanion.exe` again.
+6. The app starts and opens the main app in your web browser. The app has no window of its own: it
+   lives in the system tray, the small icons near the clock at the bottom right. If you do not see
+   its icon, click the **^** arrow next to the clock.
+7. Right-click the tray icon to open the menu. You will use it again:
+   - **Open main app**: the page with all the settings.
+   - **Open mini display window**: the 1920×640 display in its own window. Press **F11** for full screen.
+   - **Show pairing code**: a 6-digit code, if a browser or phone asks for one.
+   - **Open data folder**: where the app keeps its files.
+   - **Quit**: closes the app.
+   Double-clicking the tray icon also opens the main app.
+
+That is the whole Windows install. Nothing else to download for the PC.
+
+### Step 2: Put the display on your phone with a USB cable (easiest)
+
+You need the PC app running (Step 1), an Android phone, and a USB cable that sends data (the cable
+that came with the phone usually works).
+
+1. On the phone, open **Settings → About phone**. Tap **Build number** 7 times. If the phone asks
+   for your PIN or pattern, type it. A small message says "You are now a developer".
+2. On the phone, open **Settings → System → Developer options**. (On some phones it is under
+   **Settings → System → Advanced → Developer options**, or **Settings → Developer options**.)
+   Turn on **USB debugging**.
+3. Plug the phone into the PC with the USB cable. Look at the phone screen. A box asks
+   **Allow USB debugging?** Tick **Always allow from this computer** and tap **Allow**.
+   If no box shows up, pull down the phone's top bar and tap the "Charging this device via USB"
+   message, then choose **File transfer** (not "Charging only").
+4. On the PC, open the main app. In the left sidebar click **Deck control**. Find the box
+   **Set up a phone with a USB cable**.
+5. Click the blue button **Set up (your phone's name)**. If the button says **Waiting for a phone…**,
+   the PC cannot see the phone yet. See "If the phone is not found" below.
+6. Wait about 10 seconds. Six green ✓ lines appear:
+   - Phone connected by USB
+   - Display link over the USB cable
+   - Screen stays on while charging
+   - Landscape, rotation locked
+   - Deck app installed
+   - Display opened and paired
+
+   The phone now shows the display, turned sideways. The PC button did all of it: installed the
+   Gemini Deck app from the `android` folder, linked the phone to the PC, set the screen to stay
+   on, and paired it. Nothing goes over the internet.
+7. Keep the cable plugged in while you use the display. The phone charges at the same time.
+
+**If the phone is not found:**
+
+- Unlock the phone and look at it. Tap **Allow** if it asks about USB debugging again.
+- Try another USB cable or another USB port on the PC. Some cables only charge and cannot send data.
+- On the phone, pull down the top bar, tap the USB message, and choose **File transfer**.
+- The PC needs a free Google tool called **adb** to talk to the phone. If the **Deck control** page
+  says adb is not installed: press the Windows key, type `cmd`, press Enter, type
+  `winget install Google.PlatformTools` and press Enter. Then unplug the phone, plug it in again,
+  and go back to step 4.
+- If a line shows **!** with a reason, read the reason, fix it, and click **Set up** again.
+
+### Step 3: Put the display on your phone over Wi-Fi (no cable)
+
+Use this if you want the phone free of the cable. The phone and the PC must be on the same home
+Wi-Fi. This only works on your own home network, never from the internet.
+
+1. On the PC main app, click **Deck control** in the sidebar. Find the box
+   **Or connect a phone over Wi-Fi**.
+2. In **1 · Let your phone reach this PC**, click **Turn on Wi-Fi access**.
+   - If Windows shows a firewall question, tick **Private networks** (not Public) and click
+     **Allow access**.
+   - The app restarts itself. The page comes back in about 5 seconds.
+3. In **2 · Open it on your phone** you now see a link like
+   `http://192.168.1.17:8787/pair?code=123456&next=/display/`. The numbers will be different on
+   your PC.
+4. On the phone (on the same Wi-Fi), open **Chrome** (on an iPhone, **Safari**). Type that exact
+   link into the address bar and press Go. The display opens on the phone and pairs itself.
+5. Optional: tap the browser menu (**⋮**) → **Add to Home screen**. Open the icon from the home
+   screen and turn the phone sideways. It fills the whole screen with no browser bars.
+6. The link works once, and the code changes every 15 minutes. If it stops working, look at
+   **Deck control** again for a new link.
+7. To turn it off later: **Deck control** → **Turn Wi-Fi access off**. The app restarts again and
+   only this PC can open the display.
+
+### Step 4: Add your free Gemini key (for the assistant)
+
+The display, the monitoring and the mini display tools work without a key. The assistant (the chat
+page and voice commands) needs a free Google Gemini key.
+
+1. In the main app sidebar, click **Keys & connections**.
+2. In the **Google Gemini (the assistant)** box, click **Get a free key**. A new tab opens
+   https://aistudio.google.com/apikey. Sign in with your Google account.
+3. Click **Create API key**. If it asks for a project, pick one or choose to create one.
+   Click the key text to copy it.
+4. Go back to the main app tab. Paste the key into the box that says
+   **Paste your Gemini API key**, then click **Save**.
+5. Click **Test connection**. When it says **Working. … answered "…"** you are done.
+
+The key is stored encrypted on this PC and is sent only to Google's Gemini API.
+
+### Step 5: Optional extras (do any or none)
+
+**Start with Windows**
+1. Sidebar → **Settings** → tab **Startup**.
+2. Tick **Start with Windows**. That is all. Next time you sign in to Windows, the app starts in the
+   tray by itself. Untick it to stop that.
+
+**FPS numbers for games (PresentMon)** — free
+1. Sidebar → **Diagnostics**.
+2. Click **Run diagnostics** and wait for the report.
+3. Find the PresentMon or FPS item and click **Install PresentMon**. It installs for you; no admin
+   password is needed.
+4. Start a game. FPS, 1% lows and frame times show on the display.
+5. If the game runs and FPS still does not show: quit the app from the tray (**Quit**), then
+   right-click `GeminiPCCompanion.exe` → **Run as administrator**. Windows only gives game frame
+   data to admin apps.
+
+**Voice (talking to the assistant)**
+1. Tap to talk works right away with your normal microphone: sidebar → **Assistant** → click
+   **Tap to talk** and speak. The display also has a mic button for it.
+2. For hands-free: sidebar → **Settings** → tab **Voice** → tick **Listen for a wake phrase**.
+   Then say "hey computer", wait for the beep or the display to show it is listening, and speak.
+   You can type your own phrase in **Wake phrases**. The default "hey google" may also wake Google
+   speakers or phones nearby, so a phrase like "hey computer" works better.
+3. If the wrong microphone is used, pick yours in **Microphone**. Click **Test voice** to check the
+   speaker volume and voice.
+
+**Weather**
+1. Sidebar → **Keys & connections**.
+2. In the **Weather** box, type your city and click **Save**. No key is needed.
+
+**Spotify (optional)**
+1. Play, pause, skip and album art already work through Windows media controls, with nothing to set up.
+2. For playlists: follow the short text in **Keys & connections → Spotify**. You make a free app on
+   Spotify's developer page once, copy the Redirect URI shown there, paste the Client ID back, and
+   click **Auto-connect Spotify**. Control from Spotify's API needs Spotify Premium.
+
+**Use your phone's mobile data on the PC (optional, Android over USB)**
+1. Plug the phone in by USB and open **Deck control**.
+2. In **Phone internet for the PC → Use the phone's mobile data**, click **Backup** (turns on by
+   itself when your Wi-Fi internet goes down) or **Always on**.
+3. This uses your phone plan's data. Some plans limit hotspot data.
+
+### If something goes wrong
+
+- **Double-clicking the exe does nothing, or Windows mentions .NET:** install the .NET 9 Desktop
+  Runtime with `winget install Microsoft.DotNet.DesktopRuntime.9` in a command window (press the
+  Windows key, type `cmd`, press Enter), or from https://dotnet.microsoft.com/download/dotnet/9.0.
+  Then start `GeminiPCCompanion.exe` again.
+- **I closed the main app page. How do I open it again?** Right-click the tray icon near the clock
+  → **Open main app**. If the icon is hidden, click the **^** arrow next to the clock. You can also
+  open http://127.0.0.1:8787 in your browser; it asks for a code, which is in the tray menu under
+  **Show pairing code**.
+- **The phone says "Waiting for a phone…":** unlock the phone, check USB debugging is on, tap
+  **Allow**, try another USB cable (it must be a data cable), and install adb with
+  `winget install Google.PlatformTools`. Then click **Set up** again.
+- **The Wi-Fi link will not open on the phone:** check the phone is on the same Wi-Fi as the PC.
+  On Windows, allow the app on **Private** networks: Windows Security → Firewall & network
+  protection → Allow an app through firewall. Turn Wi-Fi access off and on again.
+- **No FPS numbers:** install PresentMon from **Diagnostics** (see Step 5). If a game is running and
+  FPS still does not show, start the app as administrator.
+- **The assistant says it needs a key:** add your free key (Step 4).
+- **The phone display stops when I unplug the cable:** that is how the USB way works. Plug the
+  cable back in, click **Set up** again, or use the Wi-Fi way (Step 3).
+- **The phone screen goes dark:** tap the phone once. It keeps the screen on while charging; check
+  the cable is in and the phone is set to stay awake from step 2.
+- **How do I close the app?** Right-click the tray icon → **Quit**. To start it again, double-click
+  `GeminiPCCompanion.exe`.
+
+## Build from source (for developers)
+
+If you have the .NET 9 SDK, run this in PowerShell in the project folder:
 
 ```powershell
 .\Start-Companion.ps1
 ```
 
-The first run builds the app (needs the .NET 9 SDK). The companion lives in the
-system tray. Right-click the tray icon for:
+The first run builds the app. `.\Start-Companion.ps1 -Publish` makes a standalone copy in `.\dist`
+(with the docs and `android\GeminiDeck.apk`) that runs without the SDK. `.\Start-Companion.ps1 -Background`
+starts it in the tray only.
 
-- **Open main app**: settings, layout editor, chat, games, diagnostics, history.
-- **Open display window**: the mini display in its own borderless window. Drag it onto the 6"×2"
-  screen and press F11 for full screen.
-- **Show pairing code**: a 6-digit code to pair a new browser or screen.
-
-Everything runs at `http://127.0.0.1:8787`. Other devices on your Wi-Fi can't reach it unless you
-turn on Settings → Network → "Allow other devices on Wi-Fi". It is never exposed to the internet.
-
-## First-time setup
-
-1. **Gemini API key**: get one at https://aistudio.google.com/apikey, then paste it in the main app
-   under Settings → AI and press Save key, then Test connection. The key is encrypted with Windows
-   DPAPI for your account and only ever sent to Google's Gemini API.
-2. **Voice**: Tap to talk works right away with your default microphone. The wake word is off by
-   default; turn it on in Settings → Voice. Detection runs offline with Windows speech recognition.
-   "Hey Google" also wakes Google devices nearby, so a phrase like "hey computer" may work better.
-3. **Spotify (optional)**: now playing, album art and play/pause/skip already work through Windows
-   media controls. For playlists, create an app at https://developer.spotify.com/dashboard with
-   redirect URI `http://127.0.0.1:8787/api/spotify/callback`, paste its Client ID in Media & Spotify,
-   then Connect. Playback control through Spotify's API needs Premium.
-4. **FPS (optional)**: FPS, 1% lows and frame times come from Intel PresentMon. Put `PresentMon.exe`
-   in `%APPDATA%\GeminiPCCompanion\tools\` (or set its path in Settings → Games). Reading frame data
-   needs the companion to run as administrator, or your account in the "Performance Log Users" group.
-5. **Start with Windows**: Settings → Startup.
+The Android app can be rebuilt with `android\build-apk.ps1`; see `android/README.md`.
 
 ## What's in the project
 
@@ -70,6 +228,9 @@ Data lives in `%APPDATA%\GeminiPCCompanion\`: `config.json`, `secrets.dat` (encr
 `history.jsonl` (every tool run, approval and refusal), `companion.log`, `reports\`,
 `approved-scripts\`, `tools\`.
 
+Everything runs at `http://127.0.0.1:8787` on this PC. Other devices on your Wi-Fi can't reach it
+unless you turn on Wi-Fi access (Step 3). It is never exposed to the internet.
+
 ## Safety model
 
 - The assistant acts only through registered tools. It never runs free-form shell commands.
@@ -87,7 +248,7 @@ Data lives in `%APPDATA%\GeminiPCCompanion\`: `config.json`, `secrets.dat` (encr
 
 - CPU package temperature needs administrator rights; without them the display shows the ACPI
   thermal zone and labels it as such.
-- FPS needs PresentMon (see above). Without it the FPS widget says unavailable.
+- FPS needs PresentMon (see Step 5). Without it the FPS widget says unavailable.
 - Notifications are read from Windows' own notification store, so only apps that post Windows
   notifications appear (Discord, Steam, Spotify and most others do). Apps with notifications turned
   off in Windows won't show.

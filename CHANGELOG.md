@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 - 2026-12-18
+
+- Rewrote the install guide as plain numbered steps with the exact button names: Windows app, phone over USB, phone over Wi-Fi, Gemini key, and optional extras (Start with Windows, PresentMon, voice, weather, Spotify, phone mobile data), plus a common-problems list.
+- Added a no-build phone install section to the Android README.
+
 ## 1.0.2 - 2026-12-18
 
 - Phone setup: adb errors are now caught, shown on the failed step (including stay-awake and rotation), and tied to that run, so the background phone refresh can't overwrite them. A failed command no longer reports OK.
