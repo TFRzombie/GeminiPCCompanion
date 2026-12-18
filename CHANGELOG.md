@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 - 2026-12-18
+
+- Desktop updater: the restart now keeps launch arguments intact. Arguments with spaces or quotes (for example `--profile "My Profile"`) no longer split into pieces. They go to the helper as Base64 JSON and are quoted again for Windows.
+- Windows app version 1.2.1; Android app 1.2.1 (version code 5).
+
 ## 1.2.0 - 2026-12-18
 
 - Settings → Updates: new **Update automatically** switch, on by default. The companion checks GitHub when it starts (after 45 seconds) and every 6 hours. When a newer Windows app release is out, it downloads the release zip, installs it and restarts by itself. Settings stay.

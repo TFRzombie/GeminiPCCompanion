@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using Companion.Integrations;
 
@@ -203,11 +204,13 @@ public sealed class Updates : IHostedService
                 return new(false, "The release zip did not contain GeminiPCCompanion.exe, so nothing was changed.");
             var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GeminiPCCompanion.exe");
             var dst = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-            var extra = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Where(a => a != "--update-child"));
+            // Base64 of a JSON string array: spaces, quotes and empty arguments stay whole through PowerShell.
+            var extraArgs = Environment.GetCommandLineArgs().Skip(1).Where(a => a != "--update-child").ToArray();
+            var extraB64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(extraArgs)));
             var script = Path.Combine(StageDir, "apply-update.ps1");
             File.WriteAllText(script, UpdaterScript);
             var psi = new ProcessStartInfo("powershell.exe",
-                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\" -oldPid {Environment.ProcessId} -src \"{app}\" -dst \"{dst}\" -exe \"{exe}\" -extra \"{extra}\"")
+                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\" -oldPid {Environment.ProcessId} -src \"{app}\" -dst \"{dst}\" -exe \"{exe}\" -extraB64 \"{extraB64}\"")
             { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = StageDir };
             Process.Start(psi);
             Log.Info($"Desktop update to {info.Latest} staged; restarting");
@@ -223,7 +226,7 @@ public sealed class Updates : IHostedService
     }
 
     private const string UpdaterScript = """
-param([int]$oldPid, [string]$src, [string]$dst, [string]$exe, [string]$extra = '')
+param([int]$oldPid, [string]$src, [string]$dst, [string]$exe, [string]$extraB64 = '')
 $ErrorActionPreference = 'SilentlyContinue'
 # Wait for the old companion to exit (up to 60 s), then give Windows a moment to release the files.
 for ($i = 0; $i -lt 600; $i++) { if (-not (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 100 }
@@ -234,10 +237,22 @@ Start-Sleep -Milliseconds 500
 $stage = Split-Path $src -Parent
 Remove-Item $src -Recurse -Force
 Remove-Item (Join-Path $stage 'GeminiPCCompanion-win-x64.zip') -Force
-# Start the new version with the same arguments (for example --background).
+# Start the new version with the same arguments (for example --background). They arrive as Base64
+# JSON, so spaces and quotes stay whole; each one is quoted again for the Windows command line.
+function Quote-Arg([string]$s) {
+    if ($s.Length -gt 0 -and $s -notmatch '[\s"]') { return $s }
+    $s = $s -replace '(\\*)"', '$1$1\"'
+    $s = $s -replace '(\\+)$', '$1$1'
+    return '"' + $s + '"'
+}
 $a = @()
-if ($extra) { $a = @($extra -split ' ' | Where-Object { $_ }) }
-Start-Process -FilePath $exe -ArgumentList $a -WorkingDirectory $dst
+if ($extraB64) {
+    $json = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($extraB64))
+    $parsed = ConvertFrom-Json $json
+    foreach ($x in @($parsed)) { if ($null -ne $x) { $a += Quote-Arg ([string]$x) } }
+}
+if ($a.Count -gt 0) { Start-Process -FilePath $exe -ArgumentList $a -WorkingDirectory $dst }
+else { Start-Process -FilePath $exe -WorkingDirectory $dst }
 """;
 
     /// <summary>
