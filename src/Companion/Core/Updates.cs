@@ -173,7 +173,10 @@ for ($i = 0; $i -lt 600; $i++) { if (-not (Get-Process -Id $oldPid -ErrorAction 
 Start-Sleep -Milliseconds 500
 # Copy the new files over the app folder. /IS /IT also overwrite files with the same date and size.
 & robocopy $src $dst /E /IS /IT /R:5 /W:1 /NFL /NDL /NP /NJH /NJS | Out-Null
+# Remove the unpacked files and the downloaded release zip. The tiny helper script stays until the next update.
+$stage = Split-Path $src -Parent
 Remove-Item $src -Recurse -Force
+Remove-Item (Join-Path $stage 'GeminiPCCompanion-win-x64.zip') -Force
 # Start the new version with the same arguments (for example --background).
 $a = @()
 if ($extra) { $a = @($extra -split ' ' | Where-Object { $_ }) }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 - 2026-12-18
+
+- Settings → Updates: the release notes show as headings, bullet points, bold text and inline code instead of raw `##` and `**` marks.
+- The desktop update deletes the downloaded release zip from the temp folder when it finishes. The tiny helper script stays there until the next update.
+- Windows app version 1.1.1; Android app 1.1.1 (version code 3).
+
 ## 1.1.0 - 2026-12-18
 
 - Settings → Updates: checks the project's GitHub releases page for anything new, shows your version, the latest version and the release notes, and links to the release page. GitHub is checked when you open the tab and when you click **Check again**.

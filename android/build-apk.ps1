@@ -2,7 +2,7 @@
   Builds android/build/GeminiDeck.apk with the Android SDK command-line pieces (no Android Studio or Gradle).
   Needs: a JDK 17+ and an Android SDK with "platforms;android-35" and "build-tools;35.0.0".
   Set ANDROID_HOME, or it looks in %LOCALAPPDATA%\Android\Sdk.
-  The APK is signed with a local debug key (android/build/debug.keystore), which is fine for side-loading.
+  The APK is signed with the fixed key kept in the repo (android/signing/deck.keystore).
 #>
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -22,7 +22,7 @@ $man = (Get-Content "$src\AndroidManifest.xml" -Raw) -replace '<manifest ', '<ma
 
 & "$bt\aapt2.exe" compile --dir "$src\res" -o "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 compile failed' }
 & "$bt\aapt2.exe" link -I $jar --manifest "$tmp\AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 35 `
-    --version-code 2 --version-name 1.1.0 --java "$tmp\gen" -o "$tmp\base.apk" "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 link failed' }
+    --version-code 3 --version-name 1.1.1 --java "$tmp\gen" -o "$tmp\base.apk" "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 link failed' }
 
 $java = Get-ChildItem "$src\java", "$tmp\gen" -Recurse -Filter *.java | ForEach-Object FullName
 & javac -source 17 -target 17 -nowarn -classpath $jar -d "$tmp\classes" @java; if ($LASTEXITCODE) { throw 'javac failed' }

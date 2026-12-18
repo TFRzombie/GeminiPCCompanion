@@ -713,6 +713,28 @@
     // Updates: check the GitHub releases page, update the Windows app or the phone APK
     let updBusy = false;
     const relLink = href => `<a href="${esc(href)}" target="_blank" rel="noopener" style="color:var(--red2)">Release page on GitHub</a>`;
+    // Small Markdown-to-HTML pass for release notes: headings, bullet lists, bold, inline code, links.
+    function mdNotes(text) {
+      const inline = s => esc(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+        .replace(/__([^_]+)__/g, '<b>$1</b>')
+        .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:var(--red2)">$1</a>');
+      const out = []; let list = null;
+      const closeList = () => { if (list) { out.push(list === 'ol' ? '</ol>' : '</ul>'); list = null; } };
+      for (const raw of text.replace(/\r/g, '').split('\n')) {
+        const line = raw.trimEnd();
+        let m;
+        if (!line.trim()) { closeList(); continue; }
+        if ((m = line.match(/^\s*#{1,6}\s+(.*)$/))) { closeList(); const t = inline(m[1]); out.push(line.trim().replace(/\s.*$/, '').length <= 2 ? `<h3>${t}</h3>` : `<h4>${t}</h4>`); }
+        else if ((m = line.match(/^\s*[-*+]\s+(.*)$/))) { if (list !== 'ul') { closeList(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(m[1])}</li>`); }
+        else if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { if (list !== 'ol') { closeList(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(m[1])}</li>`); }
+        else if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { closeList(); }
+        else { closeList(); out.push(`<p>${inline(line)}</p>`); }
+      }
+      closeList();
+      return out.join('');
+    }
     function drawUpdates(u, phone) {
       const el = $('#updBody'); if (!el) return;
       if (!u || u.error) {
@@ -728,7 +750,7 @@
       el.innerHTML = `<div class="row wrap" style="margin-bottom:12px"><span>This PC: <b>Gemini PC Companion ${esc(u.current)}</b></span><span class="grow"></span><button class="btn sm" id="updCheck">${ico('history', 13)}Check again</button></div>`
         + head
         + (u.updateAvailable ? `<div class="row wrap" style="margin-top:12px"><button class="btn pri" id="updDesk">${ico('monitor', 14)}Update the Windows app to ${esc(u.latest)}</button><span class="small muted">Downloads the release zip (${(u.desktopSize / 1048576).toFixed(1)} MB), replaces the app files and restarts the companion. Settings stay.</span></div><div class="small" id="updDeskOut" style="margin-top:8px"></div>` : '')
-        + (u.notes ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">What's new in v${esc(u.latest)}</div><div class="updnotes">${esc(u.notes.trim())}</div></div>` : '')
+        + (u.notes ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">What's new in v${esc(u.latest)}</div><div class="updnotes">${mdNotes(u.notes.trim())}</div></div>` : '')
         + `<div class="sect" style="margin-top:18px"><h2>Phone app (GeminiDeck)</h2><div class="small muted" style="margin-bottom:10px;line-height:1.5">The latest release APK is installed on the phone over the USB cable. Plug the phone in with USB debugging on. If the old app was signed with a different key, it is removed first, then the display is opened and paired again.</div>`
         + `<div class="row wrap"><button class="btn" id="updPhone" ${phone && phone.connected ? '' : 'disabled'}>${ico('phone', 14)}${u.updateAvailable ? 'Update phone APK on the phone' : 'Install phone APK on the phone'}</button><span class="small muted">${phone && phone.connected ? esc((phone.model || 'Phone') + ' connected over USB') : esc((phone && phone.problem) || 'No phone connected over USB')} · <a href="#deck" style="color:var(--red2)">Deck control</a></span></div><div id="updPhoneOut" style="margin-top:10px"></div></div>`;
       $('#updCheck').onclick = () => loadUpdates(true);
