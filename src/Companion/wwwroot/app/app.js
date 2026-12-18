@@ -765,6 +765,7 @@
       el.innerHTML = `<div class="row wrap" style="margin-bottom:12px"><span>This PC: <b>Gemini PC Companion ${esc(u.current)}</b></span><span class="grow"></span><button class="btn sm" id="updCheck">${ico('history', 13)}Check again</button></div>`
         + head
         + autoRow()
+        + (u.lastFailure ? `<div class="notice" style="margin-top:12px">${ico('alert', 14)} ${esc(u.lastFailure)}</div>` : '')
         + (u.updateAvailable ? `<div class="row wrap" style="margin-top:12px"><button class="btn pri" id="updDesk">${ico('monitor', 14)}Update the Windows app to ${esc(u.latest)}</button><span class="small muted">Downloads the release zip (${(u.desktopSize / 1048576).toFixed(1)} MB), replaces the app files and restarts the companion. Settings stay.</span></div><div class="small" id="updDeskOut" style="margin-top:8px"></div>` : '')
         + (u.notes ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">What's new in v${esc(u.latest)}</div><div class="updnotes">${mdNotes(u.notes.trim())}</div></div>` : '')
         + `<div class="sect" style="margin-top:18px"><h2>Phone app (GeminiDeck)</h2><div class="small muted" style="margin-bottom:10px;line-height:1.5">The latest release APK is installed on the phone over the USB cable. Plug the phone in with USB debugging on. If the old app was signed with a different key, it is removed first, then the display is opened and paired again.</div>`
@@ -782,7 +783,7 @@
           for (let i = 0; i < 45; i++) {
             await new Promise(res => setTimeout(res, 2500));
             try {
-              const c = await GPC.api('/api/updates/check?force=true');
+              const c = await GPC.api('/api/updates/check');
               if (c && c.latest && c.current === c.latest) { toast('Updated to version ' + c.latest, true); location.hash = 'settings?tab=Updates'; route(); try { await GPC.start(); } catch { } return; }
             } catch { /* the companion is still restarting */ }
           }

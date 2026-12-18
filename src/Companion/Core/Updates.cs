@@ -34,7 +34,10 @@ public sealed class Updates : IHostedService
     private readonly object _lock = new();
     private UpdateInfo? _last;
     private DateTimeOffset _lastAt;
-    private bool _desktopRunning, _phoneRunning;
+    // One shared busy flag: a desktop update and a phone update never run at the same time.
+    private bool _busy;
+    private bool TryBegin() { lock (_lock) { if (_busy) return false; _busy = true; return true; } }
+    private void End() { lock (_lock) _busy = false; }
 
     public Updates(PhoneLink phone, IHostApplicationLifetime life, ConfigStore cfg) { _phone = phone; _life = life; _cfg = cfg; }
 
@@ -109,7 +112,22 @@ public sealed class Updates : IHostedService
 
     public sealed record UpdateInfo(string Current, string? Latest, bool UpdateAvailable, string? Name, string? Notes,
         DateTimeOffset? PublishedAt, string? Url, string? DesktopUrl, long DesktopSize, string? ApkUrl, long ApkSize,
-        DateTimeOffset CheckedAt, string? Error);
+        DateTimeOffset CheckedAt, string? Error, string? LastFailure);
+    // Written by the update helper after the file copy: tells the next start if the update really finished.
+    private sealed record UpdateOutcome(bool Ok, string? Version, string? Error, DateTimeOffset At);
+    private static string ResultFile => Path.Combine(AppPaths.Root, "update-result.json");
+    private static string? ReadLastFailure(string? latest)
+    {
+        try
+        {
+            if (!File.Exists(ResultFile)) return null;
+            var o = JsonSerializer.Deserialize<UpdateOutcome>(File.ReadAllText(ResultFile));
+            if (o == null || o.Ok) return null;
+            if (latest != null && o.Version != null && o.Version != latest) return null;
+            return $"The update to v{o.Version} did not finish: {o.Error} The old version is still running. ({o.At:MMM d, HH:mm})";
+        }
+        catch { return null; }
+    }
     public sealed record StepResult(string Name, bool Ok, string Detail);
     public sealed record UpdateResult(bool Ok, string Message, bool Restarting = false, List<StepResult>? Steps = null);
 
@@ -135,7 +153,7 @@ public sealed class Updates : IHostedService
     private static async Task<UpdateInfo> FetchAsync()
     {
         var now = DateTimeOffset.Now;
-        UpdateInfo Fail(string err) => new(CurrentVersion, null, false, null, null, null, "https://github.com/" + Repo + "/releases", null, 0, null, 0, now, err);
+        UpdateInfo Fail(string err) => new(CurrentVersion, null, false, null, null, null, "https://github.com/" + Repo + "/releases", null, 0, null, 0, now, err, ReadLastFailure(null));
         try
         {
             using var r = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest");
@@ -159,7 +177,7 @@ public sealed class Updates : IHostedService
             if (latest.Length == 0) return Fail("The latest GitHub release has no version tag.");
             var avail = zip != null && Cmp(ParseVer(latest), ParseVer(CurrentVersion)) > 0;
             DateTimeOffset? pub = DateTimeOffset.TryParse(S(root, "published_at"), out var pd) ? pd : null;
-            return new(CurrentVersion, latest, avail, S(root, "name") ?? tag, S(root, "body"), pub, S(root, "html_url"), zip, zs, apk, aps, now, null);
+            return new(CurrentVersion, latest, avail, S(root, "name") ?? tag, S(root, "body"), pub, S(root, "html_url"), zip, zs, apk, aps, now, null, ReadLastFailure(latest));
         }
         catch (HttpRequestException) { return Fail("Could not reach GitHub. Check the internet connection."); }
         catch (TaskCanceledException) { return Fail("GitHub did not answer in time. Check the internet connection."); }
@@ -174,12 +192,15 @@ public sealed class Updates : IHostedService
         await r.Content.CopyToAsync(fs);
     }
 
-    private static string StageDir => Path.Combine(Path.GetTempPath(), "GeminiPCCompanion-update");
+    // Separate temp subfolders for the desktop zip and the phone APK under one update folder.
+    private static string StageRoot => Path.Combine(Path.GetTempPath(), "GeminiPCCompanion-update");
+    private static string DesktopStageDir => Path.Combine(StageRoot, "desktop");
+    private static string PhoneStageDir => Path.Combine(StageRoot, "phone");
 
-    private static void ResetStage()
+    private static void ResetDir(string dir)
     {
-        try { if (Directory.Exists(StageDir)) Directory.Delete(StageDir, true); } catch { }
-        Directory.CreateDirectory(StageDir);
+        try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+        Directory.CreateDirectory(dir);
     }
 
     /// <summary>
@@ -189,15 +210,15 @@ public sealed class Updates : IHostedService
     /// </summary>
     public async Task<UpdateResult> InstallDesktopAsync()
     {
-        lock (_lock) { if (_desktopRunning) return new(false, "The desktop update is already running."); _desktopRunning = true; }
+        if (!TryBegin()) return new(false, "Another update is already running. Wait for it to finish.");
         try
         {
             var info = await FetchAsync();
             if (info.Error != null) return new(false, info.Error);
             if (!info.UpdateAvailable || info.DesktopUrl == null) return new(false, $"Already up to date (version {CurrentVersion}).");
-            ResetStage();
-            var zip = Path.Combine(StageDir, ZipAsset);
-            var app = Path.Combine(StageDir, "app");
+            ResetDir(DesktopStageDir);
+            var zip = Path.Combine(DesktopStageDir, ZipAsset);
+            var app = Path.Combine(DesktopStageDir, "app");
             await DownloadAsync(info.DesktopUrl, zip);
             ZipFile.ExtractToDirectory(zip, app);
             if (!File.Exists(Path.Combine(app, "GeminiPCCompanion.exe")))
@@ -207,11 +228,11 @@ public sealed class Updates : IHostedService
             // Base64 of a JSON string array: spaces, quotes and empty arguments stay whole through PowerShell.
             var extraArgs = Environment.GetCommandLineArgs().Skip(1).Where(a => a != "--update-child").ToArray();
             var extraB64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(extraArgs)));
-            var script = Path.Combine(StageDir, "apply-update.ps1");
+            var script = Path.Combine(DesktopStageDir, "apply-update.ps1");
             File.WriteAllText(script, UpdaterScript);
             var psi = new ProcessStartInfo("powershell.exe",
-                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\" -oldPid {Environment.ProcessId} -src \"{app}\" -dst \"{dst}\" -exe \"{exe}\" -extraB64 \"{extraB64}\"")
-            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = StageDir };
+                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\" -oldPid {Environment.ProcessId} -src \"{app}\" -dst \"{dst}\" -exe \"{exe}\" -extraB64 \"{extraB64}\" -result \"{ResultFile}\" -log \"{AppPaths.LogFile}\" -version \"{info.Latest}\"")
+            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = DesktopStageDir };
             Process.Start(psi);
             Log.Info($"Desktop update to {info.Latest} staged; restarting");
             _ = Task.Run(async () => { await Task.Delay(1200); _life.StopApplication(); });
@@ -222,17 +243,29 @@ public sealed class Updates : IHostedService
             Log.Warn("Desktop update failed: " + ex.Message);
             return new(false, "Update failed: " + ex.Message);
         }
-        finally { lock (_lock) _desktopRunning = false; }
+        finally { End(); }
     }
 
     private const string UpdaterScript = """
-param([int]$oldPid, [string]$src, [string]$dst, [string]$exe, [string]$extraB64 = '')
+param([int]$oldPid, [string]$src, [string]$dst, [string]$exe, [string]$extraB64 = '', [string]$result = '', [string]$log = '', [string]$version = '')
 $ErrorActionPreference = 'SilentlyContinue'
 # Wait for the old companion to exit (up to 60 s), then give Windows a moment to release the files.
 for ($i = 0; $i -lt 600; $i++) { if (-not (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 100 }
 Start-Sleep -Milliseconds 500
 # Copy the new files over the app folder. /IS /IT also overwrite files with the same date and size.
 & robocopy $src $dst /E /IS /IT /R:5 /W:1 /NFL /NDL /NP /NJH /NJS | Out-Null
+# robocopy exit codes 0-7 mean the copy worked; 8 or more means at least one file was not copied.
+$rc = $LASTEXITCODE
+$copyOk = ($rc -lt 8)
+$err = ''
+if (-not $copyOk) {
+    $err = "The file copy did not finish (robocopy exit code $rc). Some files in the app folder could not be replaced."
+    if ($log) { Add-Content -Path $log -Value ("{0:o} [warn] Desktop update to {1} failed: {2} The old version is still running." -f (Get-Date), $version, $err) }
+}
+# Tell the next start what happened, so a failed copy is reported and not hidden.
+if ($result) {
+    try { @{ Ok = $copyOk; Version = $version; Error = $err; At = (Get-Date).ToString('o') } | ConvertTo-Json -Compress | Set-Content -Path $result -Encoding UTF8 } catch { }
+}
 # Remove the unpacked files and the downloaded release zip. The tiny helper script stays until the next update.
 $stage = Split-Path $src -Parent
 Remove-Item $src -Recurse -Force
@@ -262,14 +295,14 @@ else { Start-Process -FilePath $exe -WorkingDirectory $dst }
     /// </summary>
     public async Task<UpdateResult> InstallPhoneApkAsync()
     {
-        lock (_lock) { if (_phoneRunning) return new(false, "The phone update is already running."); _phoneRunning = true; }
+        if (!TryBegin()) return new(false, "Another update is already running. Wait for it to finish.");
         try
         {
             var info = await FetchAsync();
             if (info.Error != null) return new(false, info.Error);
             if (info.ApkUrl == null) return new(false, "The latest release has no GeminiDeck.apk file.");
-            Directory.CreateDirectory(StageDir);
-            var apk = Path.Combine(StageDir, ApkAsset);
+            ResetDir(PhoneStageDir);
+            var apk = Path.Combine(PhoneStageDir, ApkAsset);
             await DownloadAsync(info.ApkUrl, apk);
             var steps = await _phone.SetupPhone(true, apk);
             try { File.Delete(apk); } catch { }
@@ -284,6 +317,6 @@ else { Start-Process -FilePath $exe -WorkingDirectory $dst }
             Log.Warn("Phone update failed: " + ex.Message);
             return new(false, "Update failed: " + ex.Message);
         }
-        finally { lock (_lock) _phoneRunning = false; }
+        finally { End(); }
     }
 }

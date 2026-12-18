@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2 - 2026-12-18
+
+- The update progress poll in Settings → Updates no longer asks GitHub with `force=true`. It uses the normal cached check, so waiting for a restart does not use up GitHub's rate limit.
+- The desktop update helper now checks the robocopy exit code. If the file copy fails, it writes a warning to the companion log and an `update-result.json` file. The Updates tab shows that notice, so the old version no longer restarts without a word.
+- Desktop and phone updates now share one busy flag. They cannot run at the same time, and each uses its own temp subfolder (`%TEMP%\GeminiPCCompanion-update\desktop` and `...\phone`).
+- Windows app version 1.2.2; Android app 1.2.2 (version code 6).
+
 ## 1.2.1 - 2026-12-18
 
 - Desktop updater: the restart now keeps launch arguments intact. Arguments with spaces or quotes (for example `--profile "My Profile"`) no longer split into pieces. They go to the helper as Base64 JSON and are quoted again for Windows.
