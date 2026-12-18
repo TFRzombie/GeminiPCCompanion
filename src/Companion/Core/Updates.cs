@@ -222,11 +222,14 @@ public sealed class Updates : IHostedService
             await DownloadAsync(info.DesktopUrl, zip);
             ZipFile.ExtractToDirectory(zip, app);
             if (!File.Exists(Path.Combine(app, "GeminiPCCompanion.exe")))
+            {
+                CleanDesktopStage();
                 return new(false, "The release zip did not contain GeminiPCCompanion.exe, so nothing was changed.");
+            }
             var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GeminiPCCompanion.exe");
             var dst = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
             // Base64 of a JSON string array: spaces, quotes and empty arguments stay whole through PowerShell.
-            var extraArgs = Environment.GetCommandLineArgs().Skip(1).Where(a => a != "--update-child").ToArray();
+            var extraArgs = Environment.GetCommandLineArgs().Skip(1).ToArray();
             var extraB64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(extraArgs)));
             var script = Path.Combine(DesktopStageDir, "apply-update.ps1");
             File.WriteAllText(script, UpdaterScript);
@@ -240,10 +243,18 @@ public sealed class Updates : IHostedService
         }
         catch (Exception ex)
         {
+            CleanDesktopStage();
             Log.Warn("Desktop update failed: " + ex.Message);
             return new(false, "Update failed: " + ex.Message);
         }
         finally { End(); }
+    }
+
+    // Remove the downloaded zip and unpacked files when an update stops before the helper starts.
+    private static void CleanDesktopStage()
+    {
+        try { var z = Path.Combine(DesktopStageDir, ZipAsset); if (File.Exists(z)) File.Delete(z); } catch { }
+        try { var a = Path.Combine(DesktopStageDir, "app"); if (Directory.Exists(a)) Directory.Delete(a, true); } catch { }
     }
 
     private const string UpdaterScript = """
@@ -308,7 +319,9 @@ else { Start-Process -FilePath $exe -WorkingDirectory $dst }
             try { File.Delete(apk); } catch { }
             var ok = steps.All(s => s.Ok);
             var stepsOut = steps.Select(s => new StepResult(s.Name, s.Ok, s.Detail)).ToList();
-            var msg = ok ? $"GeminiDeck {info.Latest} is installed on the phone and the display is open." : "The phone update did not finish. Read the steps below.";
+            // Report the version the phone itself reports after the install, not just the release tag.
+            var installedVer = ok ? await _phone.InstalledAppVersion() : null;
+            var msg = ok ? $"GeminiDeck {installedVer ?? info.Latest} is installed on the phone and the display is open." : "The phone update did not finish. Read the steps below.";
             Log.Info("Phone APK update: " + string.Join(", ", steps.Select(x => x.Name + "=" + x.Ok)));
             return new(ok, msg, false, stepsOut);
         }

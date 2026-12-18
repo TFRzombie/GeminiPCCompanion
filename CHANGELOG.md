@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.3 - 2026-12-18
+
+- Settings → Updates: release notes show as plain text, with the Markdown marks removed (`#`, `**`, backticks, link syntax). Bullets keep a simple `• ` mark.
+- Desktop update: if the download or unpack step fails before the helper starts, the downloaded zip and unpacked files are now deleted from the temp folder too.
+- The dead `--update-child` argument filter is removed; every launch argument is passed through as it is.
+- Phone APK update: the success message shows the version that the phone reports for the installed app.
+- Android docs: `android/README.md` now names the fixed signing key at `android/signing/deck.keystore` instead of the old debug-key text.
+- Windows app version 1.2.3; Android app 1.2.3 (version code 7).
+
 ## 1.2.2 - 2026-12-18
 
 - The update progress poll in Settings → Updates no longer asks GitHub with `force=true`. It uses the normal cached check, so waiting for a restart does not use up GitHub's rate limit.

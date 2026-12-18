@@ -110,6 +110,16 @@ public sealed class PhoneLink : BackgroundService
         return steps;
     }
 
+    /// <summary>The versionName that the installed Gemini Deck app reports on the USB phone, or null.</summary>
+    public async Task<string?> InstalledAppVersion()
+    {
+        var st = Latest;
+        if (!st.Connected || st.Serial == null) return null;
+        var o = await Adb($"-s {st.Serial} shell dumpsys package {AppPackage}");
+        var m = System.Text.RegularExpressions.Regex.Match(o.Text, @"versionName=(\S+)");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
     private DateTimeOffset _reverseAt;
     /// <summary>adb reverse is lost when the cable is replugged; put it back.</summary>
     private async Task KeepReverse(Status st)
