@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 - 2026-12-18
+
+- Phone setup: adb errors are now caught and shown. A failed command no longer reports OK.
+- Phone setup: if Chrome is missing, the display opens in the default browser.
+- `Start-Companion.ps1 -Publish` now copies the Android APK and docs into `dist`, like the release zip.
+
 ## 1.0.1 - 2026-12-18
 
 - Settings → Voice: choosing a microphone no longer breaks saving settings.
