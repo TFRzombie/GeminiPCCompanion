@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.1 - 2026-12-18
+
+- Settings → Voice: choosing a microphone no longer breaks saving settings.
+- Mini display: FIX buttons on the diagnosis panel now run the right fix, with a confirm step for risky fixes.
+- Diagnostics: VRAM and C: drive warnings use the real numbers and no longer name a specific size or drive.
+- Tools & permissions: dangerous tools (restart, shutdown) no longer show a dead "Always allow" option.
+- Integrations: "Set up" links open the right page and Settings tab.
+- Weather: city lookup understands every US state abbreviation, not just a few.
+- Mini display: FPS help text points to the right place; the Screenshot button shows the file name.
+- Removed unused code and old comments; release docs match what is published.
+
 ## 1.0.0 - 2026-12-18
 
 First public release.

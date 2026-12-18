@@ -208,12 +208,6 @@ public static class Api
             var f = Path.Combine(AppPaths.Reports, Path.GetFileName(id) + ".json");
             return File.Exists(f) ? Results.Text(File.ReadAllText(f), "application/json") : Results.NotFound();
         });
-        app.MapPost("/api/diagnostics/fix/{id}", async (string id, HttpContext ctx) =>
-        {
-            var r = await Get<ToolRegistry>().Execute(id, JsonDocument.Parse("{}").RootElement, new ToolContext { Source = "ui", Ct = ctx.RequestAborted });
-            return r.Ok ? Results.Ok(r.Result) : Results.BadRequest(new { error = r.Error });
-        });
-
         app.MapGet("/api/diagnostics/fixes", () => Fixes.Catalog.Values);
         app.MapPost("/api/diagnostics/autofix/{id}", async (string id, FixReq r, HttpContext ctx) =>
         {
@@ -323,7 +317,7 @@ public static class Api
             I("notifications", "Windows notifications", notes.Unavailable == null ? "connected" : "error", notes.Unavailable ?? (cfg.Current.Notifications.ShowContent ? "Showing app, title and message" : "Privacy mode: app names only")),
             I("weather", "Weather (Open-Meteo)", weather.Error == null && weather.FetchedAt != null ? "connected" : weather.Error != null ? "error" : "starting", weather.Error ?? cfg.Current.Weather.Location),
             I("voice", "Voice (wake word + speech)", voice.WakeUnavailable != null ? "error" : cfg.Current.Voice.WakeWordEnabled ? "connected" : "off", voice.WakeUnavailable ?? (cfg.Current.Voice.WakeWordEnabled ? $"Listening for \"{string.Join("\" / \"", cfg.Current.Voice.WakePhrases)}\"" : "Wake word off; Tap to talk works")),
-            I("android", "Gemini Deck (Android app)", apk != null ? "ok" : "needs-setup", apk != null ? "Gemini Deck APK is built; install it from Deck control" : "APK not built yet: run android/build-apk.ps1, or open the display in a phone browser over Wi-Fi"),
+            I("android", "Gemini Deck (Android app)", apk != null ? "ok" : "needs-setup", apk != null ? "Gemini Deck APK is ready; install it from Deck control" : "No Gemini Deck APK found: run android/build-apk.ps1, or open the display in a phone browser over Wi-Fi"),
         };
     }
 }

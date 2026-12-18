@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Companion.Core;
 
-/// <summary>Small file + memory logger. The main app's "System logs" page reads the ring buffer.</summary>
+/// <summary>Small file + memory logger. The main app's Logs page reads the ring buffer.</summary>
 public static class Log
 {
     private static readonly ConcurrentQueue<LogEntry> Ring = new();

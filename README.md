@@ -91,5 +91,6 @@ Data lives in `%APPDATA%\GeminiPCCompanion\`: `config.json`, `secrets.dat` (encr
 - Notifications are read from Windows' own notification store, so only apps that post Windows
   notifications appear (Discord, Steam, Spotify and most others do). Apps with notifications turned
   off in Windows won't show.
-- The Gemini Deck Android app lives in `android/` (build it with `android/build-apk.ps1` or the
-  GitHub workflow). Any phone or tablet browser can also show the display once LAN access is on.
+- The Gemini Deck Android app lives in `android/` (build it with `android/build-apk.ps1`, or use the
+  copy inside the Windows release zip). Any phone or tablet browser can also show the display once
+  LAN access is on.

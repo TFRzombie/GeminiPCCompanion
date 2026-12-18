@@ -10,7 +10,7 @@ public enum Risk { Safe, Confirm, Dangerous }
 
 public sealed class ToolContext
 {
-    public required string Source { get; init; }        // gemini | ui | voice | routine
+    public required string Source { get; init; }        // gemini | ui | voice | text
     public CancellationToken Ct { get; init; }
 }
 
@@ -64,8 +64,8 @@ public static class Args
 public sealed record ToolResult(bool Ok, object? Result, string? Error, string Status);
 
 /// <summary>
-/// The controlled execution layer. Every action, whether Gemini, a dashboard button or a routine asked
-/// for it, goes through Execute: permission check → approval if needed → run → history log.
+/// The controlled execution layer. Every action, whether Gemini or a button in the app or on the display
+/// asked for it, goes through Execute: permission check → approval if needed → run → history log.
 /// Gemini never gets a shell; it can only call these named tools with validated arguments.
 /// </summary>
 public sealed class ToolRegistry

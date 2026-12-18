@@ -270,7 +270,20 @@
   function wire() {
     xin.querySelectorAll('[data-x]').forEach(b => b.onclick = close);
     xin.querySelectorAll('[data-m]').forEach(b => b.onclick = () => GPC.post('/api/media/' + b.dataset.m).then(() => setTimeout(() => cur?.panel === 'media' && rerender(), 500)).catch(e => GPC.toast(e.message)));
-    xin.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => { b.textContent = '…'; try { const r = await GPC.post('/api/diagnostics/fix/' + b.dataset.fix); GPC.toast((r.verify || 'Done')); b.textContent = '✓'; } catch (e) { GPC.toast(e.message); b.textContent = 'FIX'; } });
+    xin.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.fix, was = b.textContent;
+      try {
+        GPC.fixCatalog = GPC.fixCatalog || await GPC.api('/api/diagnostics/fixes');
+        const f = GPC.fixCatalog.find(x => x.id === id) || {};
+        if (f.kind === 'link' && f.url) { window.open(f.url, '_blank'); return; }
+        if (f.kind === 'confirm' && !confirm((f.label || id) + '\n\n' + (f.explain || '') + '\n\nGo ahead?')) return;
+        b.textContent = '…';
+        const r = await GPC.post('/api/diagnostics/autofix/' + id, f.kind === 'confirm' ? { confirmed: true } : {});
+        const res = r && r.result;
+        GPC.toast(typeof res === 'string' ? res : (res && res.verify) || (r && r.next) || 'Done');
+        b.textContent = '✓';
+      } catch (e) { GPC.toast(e.message); b.textContent = was; }
+    });
   }
   function close() {
     cur = null;

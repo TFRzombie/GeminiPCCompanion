@@ -15,7 +15,6 @@ public static class AppPaths
     public static string SecretsFile => Path.Combine(Root, "secrets.dat");
     public static string HistoryFile => Path.Combine(Root, "history.jsonl");
     public static string SessionsFile => Path.Combine(Root, "game-sessions.json");
-    public static string LaunchCodeFile => Path.Combine(Root, "launch.code");
     public static string LogFile => Path.Combine(Root, "companion.log");
     public static string Reports => Path.Combine(Root, "reports");
     public static string Scripts => Path.Combine(Root, "approved-scripts");

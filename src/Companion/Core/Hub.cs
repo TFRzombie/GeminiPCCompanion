@@ -110,7 +110,7 @@ public sealed class Hub
 
 /// <summary>
 /// Local pairing. The API token is random, stored encrypted, and handed to a browser only after it
-/// presents a one-time pairing code (shown in the console and written to launch.code for the launcher).
+/// presents a one-time pairing code (shown in the tray, the main app and the console).
 /// </summary>
 public sealed class Pairing
 {
@@ -136,7 +136,6 @@ public sealed class Pairing
         {
             _code = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
             _codeExpires = DateTimeOffset.Now.AddMinutes(15);
-            File.WriteAllText(AppPaths.LaunchCodeFile, _code);
             return _code;
         }
     }

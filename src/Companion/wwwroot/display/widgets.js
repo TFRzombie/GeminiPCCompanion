@@ -144,7 +144,7 @@
     update: el => {
       const f = S.fps || {}, t = S.telemetry || {}, b = el.querySelector('[data-f=body]');
       if (!f.available) {
-        const html = `<div class="unavail"><b>${esc(S.game?.current ? 'FPS unavailable' : 'No game running')}</b>${esc(f.reason || '')}${f.reason === 'PresentMon not installed' ? '<br>Install it from the main app → Gaming to measure FPS, 1% lows and frame time.' : ''}</div>
+        const html = `<div class="unavail"><b>${esc(S.game?.current ? 'FPS unavailable' : 'No game running')}</b>${esc(f.reason || '')}${f.reason === 'PresentMon not installed' ? '<br>Install it from the main app → Diagnostics (Apply fix), or set its path in Settings → Games.' : ''}</div>
         <div class="fpsgrid"><div><span>GPU</span><b>${num(t.gpu?.usagePercent)}%</b></div><div><span>CPU</span><b>${num(t.cpuPercent)}%</b></div><div><span>GPU temp</span><b>${num(t.gpu?.tempC)}°</b></div><div><span>VRAM</span><b>${num(t.gpu?.vramPercent)}%</b></div></div>`;
         if (b.dataset.mode !== 'na' + f.reason) { b.dataset.mode = 'na' + f.reason; b.innerHTML = html; } else b.querySelector('.fpsgrid').outerHTML = html.slice(html.indexOf('<div class="fpsgrid"'));
         return;
@@ -297,7 +297,7 @@
     volup: { name: 'Volume up', icon: 'vol', run: () => GPC.post('/api/volume', { percent: Math.min(100, (S.media?.systemVolume ?? 50) + 10) }), label: () => 'Vol +' },
     mute: { name: 'Mute speakers', icon: 'mute', run: () => GPC.post('/api/volume', { mute: !S.media?.systemMuted }), on: () => S.media?.systemMuted, label: () => S.media?.systemMuted ? 'Sound off' : 'Sound on', warn: true },
     quiet: { name: 'Quiet notifications', icon: 'moon', run: () => GPC.post('/api/quiet', {}), on: () => S.config?.notifications?.quiet, label: () => S.config?.notifications?.quiet ? 'Quiet on' : 'Quiet' },
-    screenshot: { name: 'Screenshot', icon: 'cam', run: async () => { const r = await GPC.tool('take_screenshot'); GPC.toast('Screenshot saved' + (r?.result?.path ? ': ' + r.result.path.split('\\').pop() : '')); }, label: () => 'Screenshot' },
+    screenshot: { name: 'Screenshot', icon: 'cam', run: async () => { const r = await GPC.tool('take_screenshot'); GPC.toast('Screenshot saved' + (r?.result?.saved ? ': ' + r.result.saved.split(/[\\/]/).pop() : '')); }, label: () => 'Screenshot' },
     lock: { name: 'Lock PC', icon: 'lock', run: () => GPC.tool('lock_pc'), label: () => 'Lock PC' },
     diag: { name: 'Diagnose', icon: 'stetho', run: () => GPC.runDiagnose(), label: () => 'Diagnose' },
     explorer: { name: 'File Explorer', icon: 'expl', run: () => GPC.tool('open_file_explorer'), label: () => 'Explorer' },

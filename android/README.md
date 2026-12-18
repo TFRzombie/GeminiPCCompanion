@@ -35,7 +35,5 @@ Open the `android` folder in Android Studio, or run `gradle -p android assembleR
 Copy `android/app/build/outputs/apk/release/app-release.apk` to `android/build/GeminiDeck.apk` so the PC
 app can find it.
 
-## On GitHub
-
-`.github/workflows/android.yml` builds the APK on every push that touches `android/` and attaches it to the
-run as `GeminiDeck-apk`, so people can download it without building.
+The release zip of the Windows app already holds a built copy at `android/GeminiDeck.apk`, so one-click
+phone setup works without building anything.

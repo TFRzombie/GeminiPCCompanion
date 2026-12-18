@@ -118,7 +118,7 @@ public sealed class DiagnosticsService
                 new() { $"Driver {g.Driver}", $"Power {g.PowerW?.ToString("0") ?? "?"} W", $"Core {g.ClockMhz:0} MHz, memory {g.MemClockMhz:0} MHz" },
                 temp >= 80 ? "Clean dust from the GPU and front intake, check case airflow, or set a more aggressive fan curve in MSI Afterburner." : null));
             c.Add(new("Hardware", "VRAM", g.VramPercent > 92 ? "warn" : "ok", $"{g.VramUsedMb / 1024:0.0} of {g.VramTotalMb / 1024:0.0} GB VRAM in use ({g.VramPercent:0}%).", new(),
-                g.VramPercent > 92 ? "8 GB VRAM is nearly full: lower texture quality in games or close GPU-heavy apps (browsers, Wallpaper Engine, OBS)." : null));
+                g.VramPercent > 92 ? $"VRAM is {g.VramPercent:0}% full ({g.VramUsedMb / 1024:0.#} of {g.VramTotalMb / 1024:0.#} GB): lower texture quality in games or close GPU-heavy apps (browsers, Wallpaper Engine, OBS)." : null));
         }
         var ramPct = t.RamPercent;
         c.Add(new("Hardware", "Memory", ramPct > 90 ? "critical" : ramPct > 80 ? "warn" : "ok", $"{t.RamUsedGb:0.0} of {t.RamTotalGb:0} GB in use ({ramPct:0}%), {t.RamAvailableGb:0.0} GB available.",
@@ -229,7 +229,7 @@ public sealed class DiagnosticsService
             var status = freePct < 5 || freeGb < 15 ? "critical" : freePct < 12 ? "warn" : "ok";
             c.Add(new("Storage", $"Drive {d.Name.TrimEnd('\\')} free space", status, $"{freeGb:0} GB free of {d.TotalSize / 1073741824.0:0} GB ({freePct:0.0}%).",
                 new() { $"{d.DriveFormat}, label '{d.VolumeLabel}'" },
-                status == "ok" ? null : d.Name.StartsWith("C") ? "C: is nearly full. Windows and games slow down and updates fail below ~10%. Move games to F: (Steam → Storage → Move), clear temp files, and empty the Recycle Bin." : "Free up space or move data to a drive with room.", status != "ok" && d.Name.StartsWith("C") ? "free_space" : null));
+                status == "ok" ? null : d.Name.StartsWith("C") ? "C: is nearly full. Windows and games slow down and updates fail below ~10%. Move games to another drive with room (Steam → Storage → Move), clear temp files, and empty the Recycle Bin." : "Free up space or move data to a drive with room.", status != "ok" && d.Name.StartsWith("C") ? "free_space" : null));
         }
         try
         {

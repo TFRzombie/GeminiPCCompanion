@@ -61,7 +61,20 @@ public sealed class WeatherService : BackgroundService
         var j = JsonDocument.Parse(await _http.GetStringAsync($"https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name={Uri.EscapeDataString(parts[0])}")).RootElement;
         if (!j.TryGetProperty("results", out var res) || res.GetArrayLength() == 0) throw new InvalidOperationException($"Couldn't find the place '{_cfg.Current.Weather.Location}'.");
         var hint = parts.Length > 1 ? parts[1].ToLowerInvariant() : null;
-        var states = new Dictionary<string, string> { ["ny"] = "new york", ["nj"] = "new jersey", ["ca"] = "california", ["tx"] = "texas", ["fl"] = "florida", ["pa"] = "pennsylvania", ["ct"] = "connecticut", ["ma"] = "massachusetts", ["oh"] = "ohio", ["il"] = "illinois" };
+        // Open-Meteo returns full region names, so turn US state codes into names for the match below.
+        var states = new Dictionary<string, string>
+        {
+            ["al"] = "alabama", ["ak"] = "alaska", ["az"] = "arizona", ["ar"] = "arkansas", ["ca"] = "california",
+            ["co"] = "colorado", ["ct"] = "connecticut", ["de"] = "delaware", ["dc"] = "district of columbia", ["fl"] = "florida",
+            ["ga"] = "georgia", ["hi"] = "hawaii", ["id"] = "idaho", ["il"] = "illinois", ["in"] = "indiana",
+            ["ia"] = "iowa", ["ks"] = "kansas", ["ky"] = "kentucky", ["la"] = "louisiana", ["me"] = "maine",
+            ["md"] = "maryland", ["ma"] = "massachusetts", ["mi"] = "michigan", ["mn"] = "minnesota", ["ms"] = "mississippi",
+            ["mo"] = "missouri", ["mt"] = "montana", ["ne"] = "nebraska", ["nv"] = "nevada", ["nh"] = "new hampshire",
+            ["nj"] = "new jersey", ["nm"] = "new mexico", ["ny"] = "new york", ["nc"] = "north carolina", ["nd"] = "north dakota",
+            ["oh"] = "ohio", ["ok"] = "oklahoma", ["or"] = "oregon", ["pa"] = "pennsylvania", ["ri"] = "rhode island",
+            ["sc"] = "south carolina", ["sd"] = "south dakota", ["tn"] = "tennessee", ["tx"] = "texas", ["ut"] = "utah",
+            ["vt"] = "vermont", ["va"] = "virginia", ["wa"] = "washington", ["wv"] = "west virginia", ["wi"] = "wisconsin", ["wy"] = "wyoming",
+        };
         if (hint != null && states.TryGetValue(hint, out var full)) hint = full;
         var pick = res.EnumerateArray().FirstOrDefault(r => hint != null &&
             ((r.TryGetProperty("admin1", out var a) && a.GetString()!.ToLowerInvariant().Contains(hint)) || (r.TryGetProperty("country", out var c) && c.GetString()!.ToLowerInvariant().Contains(hint)) || (r.TryGetProperty("country_code", out var cc) && cc.GetString()!.ToLowerInvariant() == hint)));

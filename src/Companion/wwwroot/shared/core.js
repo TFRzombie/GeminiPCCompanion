@@ -175,7 +175,6 @@
     const d = Object.assign(G.defaultDisplay(), (state.config && state.config.display) || {});
     d.clock = Object.assign(G.defaultDisplay().clock, d.clock || {});
     if (!d.layouts || !Object.keys(d.layouts).length) d.layouts = G.defaultLayouts();
-    // Layouts saved before quick buttons existed: add them to the free space of the Command Center once.
     const raw = (state.config && state.config.display) || {};
     // Older Command Center layouts (the one with a separate PC stats box) move to the new one once,
     // unless the user had already rearranged it.
