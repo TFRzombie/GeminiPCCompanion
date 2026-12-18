@@ -640,7 +640,7 @@
     const c = JSON.parse(JSON.stringify(cfg()));
     const startTab = new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || 'AI';
     headBtn('Save settings', 'check', () => saveConfig(x => { Object.assign(x, collect()); }), 'pri');
-    page.innerHTML = `<div class="tabs" id="stabs">${['AI', 'Voice', 'Weather', 'Notifications', 'Games', 'Startup', 'Network', 'Diagnose'].map(t => `<button data-t="${t}" class="${t === startTab ? 'on' : ''}">${t}</button>`).join('')}</div><div id="sbody"></div>`;
+    page.innerHTML = `<div class="tabs" id="stabs">${['AI', 'Voice', 'Weather', 'Notifications', 'Games', 'Startup', 'Network', 'Updates', 'Diagnose'].map(t => `<button data-t="${t}" class="${t === startTab ? 'on' : ''}">${t}</button>`).join('')}</div><div id="sbody"></div>`;
     const sec = {};
     sec.AI = `<div class="form">
       <label>Assistant name</label><input class="in" id="sName" value="${esc(c.assistantName)}"><div class="hint">Shown on the display and used in replies.</div>
@@ -674,6 +674,7 @@
       <label>Allow other devices on Wi-Fi</label><input type="checkbox" id="nLan" ${c.server.allowLan ? 'checked' : ''}><div class="hint">Off by default. When on, a phone or tablet on your network can open the display after pairing. It is never exposed to the internet. Needs a restart, and Windows may ask to allow it through the firewall.</div></div>`;
     sec.Diagnose = `<div class="row wrap"><div class="grow"><b>Diagnose this PC</b><div class="small muted">Read-only checks. Nothing changes unless you approve a fix.</div></div><button class="btn" data-diag="network">Network</button><button class="btn" data-diag="storage">Storage</button><button class="btn" data-diag="gaming">Gaming</button><button class="btn pri" data-diag="full">${ico('stetho', 14)}Full diagnose</button></div>
       <div class="progress" style="margin-top:12px"><i id="sdProg" style="width:0"></i></div><div class="small muted" id="sdCur" style="margin-top:6px"></div><div id="sdOut" style="margin-top:10px"></div>`;
+    sec.Updates = `<div id="updBody"><div class="row wrap"><button class="btn" disabled>${ico('history', 14)}Checking GitHub…</button></div></div>`;
     const body = $('#sbody');
     Object.entries(sec).forEach(([k, h]) => { const d = document.createElement('div'); d.className = 'card'; d.dataset.sec = k; d.hidden = k !== startTab; d.innerHTML = h; body.appendChild(d); });
     const sdSummary = r => { if (!r) { $('#sdOut').innerHTML = '<div class="muted small">No diagnosis yet.</div>'; return; }
@@ -684,7 +685,7 @@
     sdSummary(S.diagnostics);
     $$('[data-diag]').forEach(b => b.onclick = () => act(() => GPC.post('/api/diagnostics/run', { scope: b.dataset.diag, speedTest: b.dataset.diag === 'network' })));
     onState('diagnostics', d => { if (!d) return; $('#sdProg').style.width = (d.progress * 100) + '%'; $('#sdCur').textContent = d.running ? 'Checking ' + d.current + '…' : ''; if (!d.running && d.report) { S.diagnostics = d.report; sdSummary(d.report); } });
-    $$('#stabs button').forEach(b => b.onclick = () => { $$('#stabs button').forEach(x => x.classList.toggle('on', x === b)); $$('[data-sec]').forEach(d => d.hidden = d.dataset.sec !== b.dataset.t); head.style.visibility = b.dataset.t === 'Diagnose' ? 'hidden' : ''; });
+    $$('#stabs button').forEach(b => b.onclick = () => { $$('#stabs button').forEach(x => x.classList.toggle('on', x === b)); $$('[data-sec]').forEach(d => d.hidden = d.dataset.sec !== b.dataset.t); head.style.visibility = b.dataset.t === 'Diagnose' ? 'hidden' : ''; if (b.dataset.t === 'Updates') loadUpdates(false); });
     head.style.visibility = startTab === 'Diagnose' ? 'hidden' : '';
     // AI
     $('#sKeySave').onclick = async () => { const v = $('#sKey').value.trim(); if (!v) return toast('Paste a key first'); await act(() => GPC.put('/api/secrets', { key: 'geminiKey', value: v }), 'Key saved and encrypted'); $('#sKey').value = ''; await refreshInt(); };
@@ -709,6 +710,68 @@
       return x;
     }
     $('#stRun').onchange = e => act(() => GPC.post('/api/startup', { enabled: e.target.checked }), e.target.checked ? 'Will start with Windows' : 'Removed from startup');
+    // Updates: check the GitHub releases page, update the Windows app or the phone APK
+    let updBusy = false;
+    const relLink = href => `<a href="${esc(href)}" target="_blank" rel="noopener" style="color:var(--red2)">Release page on GitHub</a>`;
+    function drawUpdates(u, phone) {
+      const el = $('#updBody'); if (!el) return;
+      if (!u || u.error) {
+        el.innerHTML = `<div class="row wrap" style="margin-bottom:10px"><span>This PC: <b>Gemini PC Companion ${esc((u && u.current) || '')}</b></span><span class="grow"></span><button class="btn sm" id="updCheck">${ico('history', 13)}Check again</button></div>`
+          + `<div class="notice">${ico('alert', 14)} Could not check GitHub: ${esc((u && u.error) || 'no answer')}${u && u.url ? ' · ' + relLink(u.url) : ''}</div>`;
+        $('#updCheck').onclick = () => loadUpdates(true);
+        return;
+      }
+      const when = u.publishedAt ? ` · published ${time(u.publishedAt)}` : '';
+      const head = u.updateAvailable
+        ? `<div class="notice info"><b>A new version is ready: v${esc(u.latest)}</b><br>You have v${esc(u.current)}. ${relLink(u.url)}${when}</div>`
+        : `<div class="row wrap"><span class="pill ok">Up to date</span><span class="small muted">v${esc(u.current)} is the latest release on GitHub${when} · ${relLink(u.url)}</span></div>`;
+      el.innerHTML = `<div class="row wrap" style="margin-bottom:12px"><span>This PC: <b>Gemini PC Companion ${esc(u.current)}</b></span><span class="grow"></span><button class="btn sm" id="updCheck">${ico('history', 13)}Check again</button></div>`
+        + head
+        + (u.updateAvailable ? `<div class="row wrap" style="margin-top:12px"><button class="btn pri" id="updDesk">${ico('monitor', 14)}Update the Windows app to ${esc(u.latest)}</button><span class="small muted">Downloads the release zip (${(u.desktopSize / 1048576).toFixed(1)} MB), replaces the app files and restarts the companion. Settings stay.</span></div><div class="small" id="updDeskOut" style="margin-top:8px"></div>` : '')
+        + (u.notes ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">What's new in v${esc(u.latest)}</div><div class="updnotes">${esc(u.notes.trim())}</div></div>` : '')
+        + `<div class="sect" style="margin-top:18px"><h2>Phone app (GeminiDeck)</h2><div class="small muted" style="margin-bottom:10px;line-height:1.5">The latest release APK is installed on the phone over the USB cable. Plug the phone in with USB debugging on. If the old app was signed with a different key, it is removed first, then the display is opened and paired again.</div>`
+        + `<div class="row wrap"><button class="btn" id="updPhone" ${phone && phone.connected ? '' : 'disabled'}>${ico('phone', 14)}${u.updateAvailable ? 'Update phone APK on the phone' : 'Install phone APK on the phone'}</button><span class="small muted">${phone && phone.connected ? esc((phone.model || 'Phone') + ' connected over USB') : esc((phone && phone.problem) || 'No phone connected over USB')} · <a href="#deck" style="color:var(--red2)">Deck control</a></span></div><div id="updPhoneOut" style="margin-top:10px"></div></div>`;
+      $('#updCheck').onclick = () => loadUpdates(true);
+      const db = $('#updDesk');
+      if (db) db.onclick = async () => {
+        if (!confirm(`Update the Windows app to v${u.latest}?\n\nThe companion closes, replaces its own files and starts again. The display reconnects by itself.`)) return;
+        const out = $('#updDeskOut'); db.disabled = true; db.innerHTML = ico('history', 14) + 'Downloading and preparing…'; out.textContent = '';
+        try {
+          const r = await GPC.post('/api/updates/desktop');
+          if (!r.ok) { out.textContent = r.message || 'Failed'; db.disabled = false; db.innerHTML = ico('monitor', 14) + 'Update the Windows app to ' + esc(u.latest); return; }
+          out.textContent = 'Downloaded. Restarting the companion and finishing the update…';
+          for (let i = 0; i < 45; i++) {
+            await new Promise(res => setTimeout(res, 2500));
+            try {
+              const c = await GPC.api('/api/updates/check?force=true');
+              if (c && c.latest && c.current === c.latest) { toast('Updated to version ' + c.latest, true); location.hash = 'settings?tab=Updates'; route(); try { await GPC.start(); } catch { } return; }
+            } catch { /* the companion is still restarting */ }
+          }
+          out.textContent = 'The companion is taking longer than expected. Refresh this page in a moment.'; db.disabled = false;
+        } catch (e) { out.textContent = 'Failed: ' + e.message; db.disabled = false; db.innerHTML = ico('monitor', 14) + 'Update the Windows app to ' + esc(u.latest); }
+      };
+      const pb = $('#updPhone');
+      pb.onclick = async () => {
+        if (!confirm('Install the latest Gemini Deck APK on the phone?\n\nKeep the phone plugged in by USB with USB debugging on. This takes about 10 seconds.')) return;
+        const out = $('#updPhoneOut'); pb.disabled = true; pb.innerHTML = ico('history', 14) + 'Installing on the phone…';
+        out.innerHTML = '<div class="small muted">Downloading the APK and installing it on the phone…</div>';
+        try {
+          const r = await GPC.post('/api/updates/phone');
+          out.innerHTML = `<div class="small" style="margin-bottom:6px">${r.ok ? '✓' : '✗'} ${esc(r.message || '')}</div>` + (r.steps || []).map(s => `<div class="small" style="color:${s.ok ? '#5fdc90' : '#ff8a96'};margin:3px 0">${s.ok ? '✓' : '✗'} ${esc(s.name)} <span class="muted">— ${esc(s.detail)}</span></div>`).join('');
+          toast(r.message || (r.ok ? 'Installed' : 'Phone update failed'), r.ok);
+        } catch (e) { out.innerHTML = `<div class="small" style="color:#ff8a96">✗ ${esc(e.message)}</div>`; }
+        pb.disabled = false; pb.innerHTML = ico('phone', 14) + 'Install phone APK on the phone';
+      };
+    }
+    async function loadUpdates(force) {
+      if (updBusy) return; updBusy = true;
+      try {
+        const [u, phone] = await Promise.all([GPC.api('/api/updates/check' + (force ? '?force=true' : '')), GPC.api('/api/phone').catch(() => null)]);
+        drawUpdates(u, phone);
+      } catch (e) { const el = $('#updBody'); if (el) el.innerHTML = `<div class="notice">Could not check for updates: ${esc(e.message)}</div>`; }
+      updBusy = false;
+    }
+    if (startTab === 'Updates') loadUpdates(false);
   };
 
   if (new URLSearchParams(location.search).get('spotify')) setTimeout(() => toast('Spotify: ' + new URLSearchParams(location.search).get('spotify'), true), 800);

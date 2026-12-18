@@ -48,7 +48,7 @@ public sealed class PhoneLink : BackgroundService
     /// screen stays on while charging, landscape, the deck app installed (when the APK is available), and the
     /// display opened and paired. Every command is fixed; nothing comes from user or AI text.
     /// </summary>
-    public async Task<List<SetupStep>> SetupPhone(bool installApp)
+    public async Task<List<SetupStep>> SetupPhone(bool installApp, string? apkOverride = null)
     {
         var steps = new List<SetupStep>();
         var st = await Refresh();
@@ -65,11 +65,20 @@ public sealed class PhoneLink : BackgroundService
         var rot = r1.Ok ? r2 : r1;
         steps.Add(new("Landscape, rotation locked", rot.Ok, rot.Ok ? "Auto-rotate off, turned sideways" : "Couldn't lock rotation: " + rot.Why));
         var hasApp = (await Adb($"{s} shell pm list packages {AppPackage}")).Text.Contains(AppPackage);
-        var apk = ApkPath();
+        var apk = apkOverride ?? ApkPath();
         if (installApp && apk != null)
         {
-            var inst = await Adb($"{s} install -r \"{apk}\"", 120000);
-            hasApp = inst.Ok && inst.Text.Contains("Success");
+            var inst = await Adb($"{s} install -r \"{apk}\"", 180000);
+            var installed = inst.Ok && inst.Text.Contains("Success");
+            if (!installed && (inst.Text + " " + inst.Error).Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
+            {
+                // The copy on the phone was signed with a different key: remove it, install this one fresh,
+                // and the display is opened and paired again below.
+                await Adb($"{s} uninstall {AppPackage}", 60000);
+                inst = await Adb($"{s} install \"{apk}\"", 180000);
+                installed = inst.Ok && inst.Text.Contains("Success");
+            }
+            hasApp = installed;
             steps.Add(new("Deck app installed", hasApp, hasApp ? "Gemini Deck app on the phone" : "Install failed: " + inst.Why));
         }
         else if (!hasApp) steps.Add(new("Deck app installed", false, apk == null ? "The APK isn't built yet, so the display opens in Chrome instead" : "Skipped"));

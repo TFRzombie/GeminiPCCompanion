@@ -266,6 +266,11 @@ public static class Api
             return Results.Ok(new { ok = true, message = msg, status = st });
         });
 
+        // ---- updates from GitHub releases (Windows app + phone APK) ----
+        app.MapGet("/api/updates/check", async (bool? force) => await Get<Updates>().CheckAsync(force == true));
+        app.MapPost("/api/updates/desktop", async () => await Get<Updates>().InstallDesktopAsync());
+        app.MapPost("/api/updates/phone", async () => await Get<Updates>().InstallPhoneApkAsync());
+
         // ---- voice ----
         app.MapGet("/api/voice", () => Get<VoiceService>().Status());
         app.MapPost("/api/voice/test", async () => { await Get<VoiceService>().Speak($"Hi, I'm {cfg.Current.AssistantName}. Voice output is working.", CancellationToken.None); return new { ok = true }; });

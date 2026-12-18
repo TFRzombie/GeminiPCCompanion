@@ -193,6 +193,15 @@ The key is stored encrypted on this PC and is sent only to Google's Gemini API.
    Spotify's developer page once, copy the Redirect URI shown there, paste the Client ID back, and
    click **Auto-connect Spotify**. Control from Spotify's API needs Spotify Premium.
 
+**Updates for the Windows app and the phone app**
+1. Sidebar → **Settings** → tab **Updates**. The app checks your GitHub releases page for anything new
+   and shows the release notes. Click **Check again** to check once more.
+2. If a newer version exists, click **Update the Windows app**: it downloads the release zip,
+   replaces the app files and restarts the companion. Your settings stay.
+3. To update the phone app, plug the phone in by USB and click **Install phone APK on the phone**
+   (or **Update phone APK**): it downloads `GeminiDeck.apk` from the release and installs it on the
+   phone, then opens and pairs the display again.
+
 **Use your phone's mobile data on the PC (optional, Android over USB)**
 1. Plug the phone in by USB and open **Deck control**.
 2. In **Phone internet for the PC → Use the phone's mobile data**, click **Backup** (turns on by

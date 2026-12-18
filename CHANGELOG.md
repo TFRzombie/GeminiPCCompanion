@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 - 2026-12-18
+
+- Settings → Updates: checks the project's GitHub releases page for anything new, shows your version, the latest version and the release notes, and links to the release page. GitHub is checked when you open the tab and when you click **Check again**.
+- Settings → Updates: **Update the Windows app** downloads the release zip, swaps the app files with a small helper after the companion closes, and starts it again with the same arguments. Settings and data stay.
+- Settings → Updates: **Install phone APK on the phone** (or **Update phone APK**) downloads `GeminiDeck.apk` from the release and installs it on the USB phone through the same steps as one-click phone setup. If the old phone app was signed with a different key, it is removed first and the display is paired again.
+- The Deck APK is now signed with the fixed key kept in the repo, so each release installs over the previous one. Android app version 1.1.0 (version code 2); Windows app version 1.1.0.
+
 ## 1.0.5 - 2026-12-18
 
 - README: added screenshots of the mini display and the main app (dashboard, Deck control, assistant settings).
