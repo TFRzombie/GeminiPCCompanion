@@ -275,7 +275,7 @@
       try {
         GPC.fixCatalog = GPC.fixCatalog || await GPC.api('/api/diagnostics/fixes');
         const f = GPC.fixCatalog.find(x => x.id === id) || {};
-        if (f.kind === 'link' && f.url) { window.open(f.url, '_blank'); return; }
+        if (f.kind === 'link' && f.url) { GPC.toast((f.label || 'Open it') + ' in the main app on the PC'); return; }
         if (f.kind === 'confirm' && !confirm((f.label || id) + '\n\n' + (f.explain || '') + '\n\nGo ahead?')) return;
         b.textContent = '…';
         const r = await GPC.post('/api/diagnostics/autofix/' + id, f.kind === 'confirm' ? { confirmed: true } : {});
