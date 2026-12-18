@@ -1,0 +1,19 @@
+name: Build Windows app
+on:
+  push:
+    paths: ['src/**', 'Start-Companion.ps1', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['src/**', 'Start-Companion.ps1']
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '9.0.x' }
+      - run: dotnet publish src/Companion/Companion.csproj -c Release -r win-x64 --self-contained false -o dist
+      - run: Remove-Item dist\*.pdb; Copy-Item README.md, CHANGELOG.md dist\
+      - run: Compress-Archive -Path dist\* -DestinationPath GeminiPCCompanion-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: GeminiPCCompanion-win-x64, path: GeminiPCCompanion-win-x64.zip }

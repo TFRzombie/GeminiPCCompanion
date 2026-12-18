@@ -1,0 +1,55 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '9.0.x' }
+      - run: dotnet publish src/Companion/Companion.csproj -c Release -r win-x64 --self-contained false -o pkg
+      - run: Remove-Item pkg\*.pdb; Copy-Item README.md, CHANGELOG.md pkg\
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-app, path: pkg }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: gradle -p android assembleRelease
+      - run: cp android/app/build/outputs/apk/release/app-release.apk GeminiDeck.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apk, path: GeminiDeck.apk }
+  publish:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: windows-app, path: pkg }
+      - uses: actions/download-artifact@v4
+        with: { name: android-apk, path: apk }
+      - name: Package zip
+        run: |
+          mkdir -p pkg/android
+          cp apk/GeminiDeck.apk pkg/android/GeminiDeck.apk
+          cd pkg && zip -qr ../GeminiPCCompanion-win-x64.zip .
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 || gh release create "$TAG" -R "$REPO" --title "Gemini PC Companion ${TAG#v}" --generate-notes
+          gh release upload "$TAG" -R "$REPO" GeminiPCCompanion-win-x64.zip GeminiDeck.apk --clobber
