@@ -8,8 +8,9 @@ that can see and control this PC through a reviewed, permission-checked set of t
 Get the latest builds from the [Releases page](../../releases/latest):
 
 - **GeminiPCCompanion-win-x64.zip**: the Windows app. Unzip it and run `GeminiPCCompanion.exe`
-  (needs the .NET 9 Desktop Runtime).
-- **GeminiDeck.apk**: the Android mini-display app. Sideload it on a phone or tablet.
+  (needs the .NET 9 Desktop Runtime). It includes the Android app at `android\GeminiDeck.apk` for
+  one-click phone setup.
+- **GeminiDeck.apk**: the Android mini-display app on its own. Sideload it on a phone or tablet.
 
 ## Run it
 
@@ -17,7 +18,7 @@ Get the latest builds from the [Releases page](../../releases/latest):
 .\Start-Companion.ps1
 ```
 
-The first run builds the app (needs the .NET 9 SDK, already installed). The companion lives in the
+The first run builds the app (needs the .NET 9 SDK). The companion lives in the
 system tray. Right-click the tray icon for:
 
 - **Open main app**: settings, layout editor, chat, games, diagnostics, history.

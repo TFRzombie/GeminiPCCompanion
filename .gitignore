@@ -13,10 +13,6 @@ android/app/build/
 android/local.properties
 *.keystore
 
-# Release packages
-*.zip
-*.apk
-
 # OS files
 .DS_Store
 Thumbs.db

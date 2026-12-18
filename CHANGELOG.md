@@ -16,6 +16,7 @@ First public release.
 - Phone over USB (adb): battery, carrier and tethering status, phone-internet modes (off, backup, on), and
   one-click Gemini Deck setup with display link over the cable.
 - Spotify Web API link (optional) for playlists and playlist playback; Windows media sessions work without it.
+- Includes the Android app at `android/GeminiDeck.apk`, so one-click phone setup works from the unzipped release.
 
 ### Android app (`GeminiDeck.apk`)
 
