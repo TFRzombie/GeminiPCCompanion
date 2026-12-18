@@ -3,6 +3,23 @@
 A Windows companion app, a 1920×640 mini command-center display, and a Gemini voice/text assistant
 that can see and control this PC through a reviewed, permission-checked set of tools.
 
+## What it looks like
+
+**The mini display (1920×640)** in its default Command Center layout. On a phone it fills the
+screen in landscape:
+
+![Mini display in the Command Center layout](docs/screenshots/display.png)
+
+**The main app:** the dashboard, Deck control for the phone, and the assistant settings.
+
+![Main app: dashboard](docs/screenshots/app-dashboard.png)
+
+| Deck control | Settings |
+| --- | --- |
+| ![Deck control: phone over USB, mobile data backup, one-click phone setup](docs/screenshots/app-deck-control.png) | ![Settings: Gemini API key, model, creativity](docs/screenshots/app-settings.png) |
+
+*(Pictures are of a real PC. The Wi-Fi name and the Windows user name are hidden.)*
+
 ## Install it: step by step
 
 Do the steps in order. You do not need to know how to code. Step 1 is the only step you must do.
@@ -19,7 +36,7 @@ browser, on the same home Wi-Fi as the PC. For the assistant (Step 4): a free Go
 3. Open your **Downloads** folder. Right-click the zip file and click **Extract All…**, then click
    **Extract**. Do not run the app from inside the zip.
 4. Open the new folder (it is called `GeminiPCCompanion-win-x64`). You should see
-   `GeminiPCCompanion.exe`, `README.md`, and the folders `wwwroot` and `android`.
+   `GeminiPCCompanion.exe`, `README.md`, and the folders `wwwroot`, `android`, and `docs`.
    Tip: move this folder to where you will keep it (for example `Documents`) before you use
    **Start with Windows** in Step 5.
 5. Double-click **GeminiPCCompanion.exe**.

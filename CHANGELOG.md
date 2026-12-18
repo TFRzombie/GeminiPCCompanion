@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 - 2026-12-18
+
+- README: added screenshots of the mini display and the main app (dashboard, Deck control, assistant settings).
+- Mini display: the Temperatures box in the default Command Center layout no longer overlaps its numbers when it sits in a short strip.
+- `Start-Companion.ps1 -Publish` now copies the `docs` folder (screenshots) into `dist` too.
+
 ## 1.0.4 - 2026-12-18
 
 - Install guide: Step 1 now installs both .NET 9 runtimes in one command (`winget install Microsoft.DotNet.SDK.9`) or links to both runtime downloads, and explains the black console window: leave it open, closing it quits the app.

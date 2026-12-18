@@ -376,10 +376,13 @@ section.aiwake{animation:aiWake calc(.7s/var(--anim-speed)) cubic-bezier(.2,.9,.
 .gmcard button.pri{background:var(--red2);border-color:var(--red2)}
 /* temperatures */
 .tmpw{display:flex;flex-direction:column}
+.tmb{flex:1;display:flex;flex-direction:column;min-height:0}
 .tmrow{flex:1;display:flex;align-items:center;gap:12px;min-height:0}
 .tml{width:84px;display:flex;flex-direction:column}.tml span{font-size:13px;letter-spacing:.14em;color:var(--mut)}.tml b{font-size:30px;font-weight:600}
 .tml b.hot{color:var(--red2)}
 .tmrow .spark{flex:1;height:70%}
+/* short strip (e.g. one grid row): drop the header and show CPU and GPU side by side */
+@container (max-height:140px){.tmpw>.ph{display:none}.tmb{flex-direction:row;align-items:center;gap:8px 18px}.tmrow{flex:1 1 0;min-width:0}.tml{width:auto;flex:none}.tml span{font-size:12px;letter-spacing:.12em}.tml b{font-size:26px;line-height:1.1}.tmrow .spark{height:62%;min-width:24px}}
 
 /* background layer */
 #bg{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}

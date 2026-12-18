@@ -13,6 +13,8 @@ if ($Publish) {
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     Remove-Item (Join-Path $dist '*.pdb') -ErrorAction SilentlyContinue
     Copy-Item (Join-Path $PSScriptRoot 'README.md'), (Join-Path $PSScriptRoot 'CHANGELOG.md') $dist
+    $docs = Join-Path $PSScriptRoot 'docs'
+    if (Test-Path $docs) { Copy-Item $docs $dist -Recurse }
     $apk = Join-Path $PSScriptRoot 'android\build\GeminiDeck.apk'
     if (Test-Path $apk) { New-Item -ItemType Directory -Force (Join-Path $dist 'android') | Out-Null; Copy-Item $apk (Join-Path $dist 'android\GeminiDeck.apk') }
     else { Write-Warning 'android\build\GeminiDeck.apk is missing: phone setup will open the display in a browser instead of installing the Deck app.' }

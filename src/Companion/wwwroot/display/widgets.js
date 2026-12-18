@@ -346,8 +346,8 @@
     build: el => {
       el.className = 'panel tmpw';
       el.innerHTML = `<div class="ph"><span>${ico('temp', 17)}TEMPERATURES</span><span class="m" data-f="note"></span></div>
-        <div class="tmrow"><div class="tml"><span>CPU</span><b data-f="c">—</b></div><svg class="spark" data-f="cs" viewBox="0 0 200 40" preserveAspectRatio="none"></svg></div>
-        <div class="tmrow"><div class="tml"><span>GPU</span><b data-f="g">—</b></div><svg class="spark" data-f="gs" viewBox="0 0 200 40" preserveAspectRatio="none"></svg></div>`;
+        <div class="tmb"><div class="tmrow"><div class="tml"><span>CPU</span><b data-f="c">—</b></div><svg class="spark" data-f="cs" viewBox="0 0 200 40" preserveAspectRatio="none"></svg></div>
+        <div class="tmrow"><div class="tml"><span>GPU</span><b data-f="g">—</b></div><svg class="spark" data-f="gs" viewBox="0 0 200 40" preserveAspectRatio="none"></svg></div></div>`;
     },
     update: el => {
       const t = S.telemetry; if (!t) return;
