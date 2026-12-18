@@ -13,21 +13,78 @@ namespace Companion.Core;
 /// (download the release APK and install it over USB with adb). Only the fixed asset names of the
 /// public repository are used; the download links come from GitHub's own release answer.
 /// </summary>
-public sealed class Updates
+public sealed class Updates : IHostedService
 {
     public const string Repo = "TFRzombie/GeminiPCCompanion";
     public const string ZipAsset = "GeminiPCCompanion-win-x64.zip";
     public const string ApkAsset = "GeminiDeck.apk";
+    /// <summary>How often the auto update asks GitHub for a newer release.</summary>
+    public const int AutoEveryHours = 6;
+    private static readonly TimeSpan AutoFirstDelay = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan AutoRetryDelay = TimeSpan.FromHours(24);
+    // Remembers the last automatic update try, so a failed install cannot restart the app in a loop.
+    private static string AutoStateFile => Path.Combine(AppPaths.Root, "auto-update.json");
+    private sealed record AutoAttempt(string Version, DateTimeOffset At);
 
     private static readonly HttpClient Http = MakeHttp();
     private readonly PhoneLink _phone;
     private readonly IHostApplicationLifetime _life;
+    private readonly ConfigStore _cfg;
     private readonly object _lock = new();
     private UpdateInfo? _last;
     private DateTimeOffset _lastAt;
     private bool _desktopRunning, _phoneRunning;
 
-    public Updates(PhoneLink phone, IHostApplicationLifetime life) { _phone = phone; _life = life; }
+    public Updates(PhoneLink phone, IHostApplicationLifetime life, ConfigStore cfg) { _phone = phone; _life = life; _cfg = cfg; }
+
+    private static bool AutoTriedRecently(string? version)
+    {
+        try
+        {
+            if (version == null || !File.Exists(AutoStateFile)) return false;
+            var a = JsonSerializer.Deserialize<AutoAttempt>(File.ReadAllText(AutoStateFile));
+            return a != null && a.Version == version && DateTimeOffset.Now - a.At < AutoRetryDelay;
+        }
+        catch { return false; }
+    }
+    private static void MarkAutoTried(string version)
+    {
+        try { File.WriteAllText(AutoStateFile, JsonSerializer.Serialize(new AutoAttempt(version, DateTimeOffset.Now))); } catch { }
+    }
+
+    // ---- automatic updates: off when the user turns the switch off; on by default ----
+    public Task StartAsync(CancellationToken ct) { _ = Task.Run(() => AutoLoop(ct)); return Task.CompletedTask; }
+    public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+
+    private async Task AutoLoop(CancellationToken ct)
+    {
+        try { await Task.Delay(AutoFirstDelay, ct); } catch { return; }
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                if (_cfg.Current.Updates.Auto)
+                {
+                    var info = await CheckAsync(true);
+                    if (info.Error == null && info.UpdateAvailable && info.Latest != null)
+                    {
+                        if (AutoTriedRecently(info.Latest))
+                            Log.Info($"Auto update: version {info.Latest} was tried in the last 24 hours; waiting before trying again");
+                        else
+                        {
+                            MarkAutoTried(info.Latest);
+                            Log.Info($"Auto update: version {info.Latest} is ready (you have {CurrentVersion}); installing now");
+                            var r = await InstallDesktopAsync();
+                            if (r.Ok) return; // the app restarts and finishes the update
+                            Log.Warn("Auto update did not start: " + r.Message);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Warn("Auto update check failed: " + ex.Message); }
+            try { await Task.Delay(TimeSpan.FromHours(AutoEveryHours), ct); } catch { return; }
+        }
+    }
 
     private static HttpClient MakeHttp()
     {

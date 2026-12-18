@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-12-18
+
+- Settings → Updates: new **Update automatically** switch, on by default. The companion checks GitHub when it starts (after 45 seconds) and every 6 hours. When a newer Windows app release is out, it downloads the release zip, installs it and restarts by itself. Settings stay.
+- Turn the switch off to keep updates manual. The **Update the Windows app** button still works either way.
+- Windows app version 1.2.0; Android app 1.2.0 (version code 4).
+
 ## 1.1.1 - 2026-12-18
 
 - Settings → Updates: the release notes show as headings, bullet points, bold text and inline code instead of raw `##` and `**` marks.

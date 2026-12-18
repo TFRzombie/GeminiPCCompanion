@@ -735,12 +735,27 @@
       closeList();
       return out.join('');
     }
+    // Auto update switch (on by default): shared by all states of the Update tab.
+    const autoRow = () => `<div class="row wrap" style="margin-top:12px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="updAuto" ${cfg().updates?.auto !== false ? 'checked' : ''}><span><b>Update automatically</b></span></label><span class="small muted">On by default. Checks GitHub when the companion starts and every 6 hours, then downloads and installs a newer Windows app and restarts. Settings stay.</span></div><div class="small" id="updAutoOut" style="margin-top:4px"></div>`;
+    const wireAuto = () => {
+      const ab = $('#updAuto'); if (!ab) return;
+      ab.onchange = async () => {
+        const out = $('#updAutoOut'); out.textContent = '';
+        try {
+          const r = await GPC.post('/api/updates/auto', { enabled: ab.checked });
+          if (S.config) S.config.updates = Object.assign({}, S.config.updates || {}, { auto: r.auto });
+          toast(r.auto ? 'Automatic updates are on' : 'Automatic updates are off', true);
+        } catch (e) { ab.checked = !ab.checked; out.innerHTML = `<span style="color:#ff8a96">Could not save: ${esc(e.message)}</span>`; }
+      };
+    };
     function drawUpdates(u, phone) {
       const el = $('#updBody'); if (!el) return;
       if (!u || u.error) {
         el.innerHTML = `<div class="row wrap" style="margin-bottom:10px"><span>This PC: <b>Gemini PC Companion ${esc((u && u.current) || '')}</b></span><span class="grow"></span><button class="btn sm" id="updCheck">${ico('history', 13)}Check again</button></div>`
-          + `<div class="notice">${ico('alert', 14)} Could not check GitHub: ${esc((u && u.error) || 'no answer')}${u && u.url ? ' · ' + relLink(u.url) : ''}</div>`;
+          + `<div class="notice">${ico('alert', 14)} Could not check GitHub: ${esc((u && u.error) || 'no answer')}${u && u.url ? ' · ' + relLink(u.url) : ''}</div>`
+          + autoRow();
         $('#updCheck').onclick = () => loadUpdates(true);
+        wireAuto();
         return;
       }
       const when = u.publishedAt ? ` · published ${time(u.publishedAt)}` : '';
@@ -749,11 +764,13 @@
         : `<div class="row wrap"><span class="pill ok">Up to date</span><span class="small muted">v${esc(u.current)} is the latest release on GitHub${when} · ${relLink(u.url)}</span></div>`;
       el.innerHTML = `<div class="row wrap" style="margin-bottom:12px"><span>This PC: <b>Gemini PC Companion ${esc(u.current)}</b></span><span class="grow"></span><button class="btn sm" id="updCheck">${ico('history', 13)}Check again</button></div>`
         + head
+        + autoRow()
         + (u.updateAvailable ? `<div class="row wrap" style="margin-top:12px"><button class="btn pri" id="updDesk">${ico('monitor', 14)}Update the Windows app to ${esc(u.latest)}</button><span class="small muted">Downloads the release zip (${(u.desktopSize / 1048576).toFixed(1)} MB), replaces the app files and restarts the companion. Settings stay.</span></div><div class="small" id="updDeskOut" style="margin-top:8px"></div>` : '')
         + (u.notes ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">What's new in v${esc(u.latest)}</div><div class="updnotes">${mdNotes(u.notes.trim())}</div></div>` : '')
         + `<div class="sect" style="margin-top:18px"><h2>Phone app (GeminiDeck)</h2><div class="small muted" style="margin-bottom:10px;line-height:1.5">The latest release APK is installed on the phone over the USB cable. Plug the phone in with USB debugging on. If the old app was signed with a different key, it is removed first, then the display is opened and paired again.</div>`
         + `<div class="row wrap"><button class="btn" id="updPhone" ${phone && phone.connected ? '' : 'disabled'}>${ico('phone', 14)}${u.updateAvailable ? 'Update phone APK on the phone' : 'Install phone APK on the phone'}</button><span class="small muted">${phone && phone.connected ? esc((phone.model || 'Phone') + ' connected over USB') : esc((phone && phone.problem) || 'No phone connected over USB')} · <a href="#deck" style="color:var(--red2)">Deck control</a></span></div><div id="updPhoneOut" style="margin-top:10px"></div></div>`;
       $('#updCheck').onclick = () => loadUpdates(true);
+      wireAuto();
       const db = $('#updDesk');
       if (db) db.onclick = async () => {
         if (!confirm(`Update the Windows app to v${u.latest}?\n\nThe companion closes, replaces its own files and starts again. The display reconnects by itself.`)) return;

@@ -43,6 +43,7 @@ public sealed class CompanionConfig
     public PhoneConfig Phone { get; set; } = new();
     public MediaConfig Media { get; set; } = new();
     public GameModeConfig GameMode { get; set; } = new();
+    public UpdateConfig Updates { get; set; } = new();
     /// <summary>Per-tool permission override: "allow", "confirm" or "deny". Missing = the tool's default.</summary>
     public Dictionary<string, string> ToolPermissions { get; set; } = new();
     /// <summary>Owned by the dashboard UI: layouts, theme, clock, timings. Stored as-is.</summary>
@@ -145,6 +146,12 @@ public sealed class PhoneConfig
 public sealed class SpotifyConfig
 {
     public string ClientId { get; set; } = "";
+}
+
+public sealed class UpdateConfig
+{
+    /// <summary>On by default: check GitHub at start and every 6 hours, and install a newer Windows app release.</summary>
+    public bool Auto { get; set; } = true;
 }
 
 /// <summary>Loads and saves config.json, and keeps secrets (API keys, tokens) encrypted with Windows DPAPI.</summary>

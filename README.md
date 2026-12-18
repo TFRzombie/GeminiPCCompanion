@@ -196,9 +196,12 @@ The key is stored encrypted on this PC and is sent only to Google's Gemini API.
 **Updates for the Windows app and the phone app**
 1. Sidebar → **Settings** → tab **Updates**. The app checks your GitHub releases page for anything new
    and shows the release notes. Click **Check again** to check once more.
-2. If a newer version exists, click **Update the Windows app**: it downloads the release zip,
+2. **Update automatically** is on by default. The companion checks when it starts and every 6 hours,
+   downloads a newer Windows app release and restarts to finish the update. Turn the switch off to
+   keep updates manual.
+3. If a newer version exists, click **Update the Windows app**: it downloads the release zip,
    replaces the app files and restarts the companion. Your settings stay.
-3. To update the phone app, plug the phone in by USB and click **Install phone APK on the phone**
+4. To update the phone app, plug the phone in by USB and click **Install phone APK on the phone**
    (or **Update phone APK**): it downloads `GeminiDeck.apk` from the release and installs it on the
    phone, then opens and pairs the display again.
 

@@ -270,6 +270,7 @@ public static class Api
         app.MapGet("/api/updates/check", async (bool? force) => await Get<Updates>().CheckAsync(force == true));
         app.MapPost("/api/updates/desktop", async () => await Get<Updates>().InstallDesktopAsync());
         app.MapPost("/api/updates/phone", async () => await Get<Updates>().InstallPhoneApkAsync());
+        app.MapPost("/api/updates/auto", (AutoReq r) => { cfg.Update(c => c.Updates.Auto = r.Enabled); Get<Hub>().Publish("config", PublicConfig(cfg)); return Results.Ok(new { ok = true, auto = cfg.Current.Updates.Auto }); });
 
         // ---- voice ----
         app.MapGet("/api/voice", () => Get<VoiceService>().Status());
@@ -329,6 +330,7 @@ public static class Api
 
 public record SecretReq(string Key, string? Value);
 public record StartupReq(bool Enabled);
+public record AutoReq(bool Enabled);
 public record AskReq(string Text, string? Source);
 public record ApproveReq(bool Allow);
 public record PermReq(string Permission);

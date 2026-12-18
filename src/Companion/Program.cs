@@ -53,7 +53,7 @@ s.AddSingleton<WeatherService>(); s.AddHostedService(sp => sp.GetRequiredService
 s.AddSingleton<GameMode>();
 s.AddSingleton<Wallpapers>();
 s.AddSingleton<PhoneLink>(); s.AddHostedService(sp => sp.GetRequiredService<PhoneLink>());
-s.AddSingleton<Updates>();
+s.AddSingleton<Updates>(); s.AddHostedService(sp => sp.GetRequiredService<Updates>());
 s.AddSingleton<DiagnosticsService>();
 s.AddSingleton<Companion.Diagnostics.Fixes>();
 s.AddSingleton<Approvals>();
