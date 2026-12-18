@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: '9.0.x' }
       - run: dotnet publish src/Companion/Companion.csproj -c Release -r win-x64 --self-contained false -o pkg
-      - run: Remove-Item pkg\*.pdb; Copy-Item README.md, CHANGELOG.md pkg\
+      - run: Remove-Item pkg\*.pdb; Copy-Item README.md, CHANGELOG.md pkg\; Copy-Item docs pkg\docs -Recurse
       - uses: actions/upload-artifact@v4
         with: { name: windows-app, path: pkg }
   android:
@@ -44,6 +44,7 @@ jobs:
         run: |
           mkdir -p pkg/android
           cp apk/GeminiDeck.apk pkg/android/GeminiDeck.apk
+          cp apk/GeminiDeck.apk .
           cd pkg && zip -qr ../GeminiPCCompanion-win-x64.zip .
       - name: Publish release assets
         env:
