@@ -12,6 +12,7 @@ android/.gradle/
 android/app/build/
 android/local.properties
 *.keystore
+!android/signing/deck.keystore
 
 # OS files
 .DS_Store

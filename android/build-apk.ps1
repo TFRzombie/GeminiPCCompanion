@@ -32,8 +32,9 @@ $classes = Get-ChildItem "$tmp\classes" -Recurse -Filter *.class | ForEach-Objec
 Push-Location "$tmp\dex"; & jar uf "$tmp\base.apk" classes.dex; Pop-Location
 & "$bt\zipalign.exe" -f -p 4 "$tmp\base.apk" "$tmp\aligned.apk"; if ($LASTEXITCODE) { throw 'zipalign failed' }
 
-$ks = Join-Path $out 'debug.keystore'
+$ks = Join-Path $root 'signing\deck.keystore'
 if (-not (Test-Path $ks)) {
+    New-Item -ItemType Directory -Force (Split-Path $ks) | Out-Null
     & keytool -genkeypair -keystore $ks -storepass android -keypass android -alias deck -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Gemini Deck' | Out-Null
 }
 $apk = Join-Path $out 'GeminiDeck.apk'
