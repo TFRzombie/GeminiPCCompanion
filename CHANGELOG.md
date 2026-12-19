@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 - 2026-12-19
+
+- Settings → Updates now also checks the `main` branch of the GitHub repo. When `main` has commits after the latest release, a notice shows how many, with the newest commit titles, dates and a link to the changes on GitHub.
+- New code on `main` is only reported. It has no update button and the auto update ignores it, so unbuilt code is never installed. The update buttons still appear only when a built release is out.
+- Windows app version 1.3.0; Android app 1.3.0 (version code 8).
+
 ## 1.2.3 - 2026-12-18
 
 - Settings → Updates: release notes show as plain text, with the Markdown marks removed (`#`, `**`, backticks, link syntax). Bullets keep a simple `• ` mark.

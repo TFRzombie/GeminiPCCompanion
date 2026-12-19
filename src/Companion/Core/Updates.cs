@@ -19,6 +19,7 @@ public sealed class Updates : IHostedService
     public const string Repo = "TFRzombie/GeminiPCCompanion";
     public const string ZipAsset = "GeminiPCCompanion-win-x64.zip";
     public const string ApkAsset = "GeminiDeck.apk";
+    public const string MainBranch = "main";
     /// <summary>How often the auto update asks GitHub for a newer release.</summary>
     public const int AutoEveryHours = 6;
     private static readonly TimeSpan AutoFirstDelay = TimeSpan.FromSeconds(45);
@@ -112,7 +113,10 @@ public sealed class Updates : IHostedService
 
     public sealed record UpdateInfo(string Current, string? Latest, bool UpdateAvailable, string? Name, string? Notes,
         DateTimeOffset? PublishedAt, string? Url, string? DesktopUrl, long DesktopSize, string? ApkUrl, long ApkSize,
-        DateTimeOffset CheckedAt, string? Error, string? LastFailure);
+        DateTimeOffset CheckedAt, string? Error, string? LastFailure,
+        int MainAhead, List<MainCommitInfo>? MainCommits, string? MainUrl, string? MainError);
+    public sealed record MainCommitInfo(string Sha, string Message, DateTimeOffset? At);
+    private sealed record MainInfo(int Ahead, List<MainCommitInfo>? Commits, string? Url, string? Error);
     // Written by the update helper after the file copy: tells the next start if the update really finished.
     private sealed record UpdateOutcome(bool Ok, string? Version, string? Error, DateTimeOffset At);
     private static string ResultFile => Path.Combine(AppPaths.Root, "update-result.json");
@@ -153,7 +157,7 @@ public sealed class Updates : IHostedService
     private static async Task<UpdateInfo> FetchAsync()
     {
         var now = DateTimeOffset.Now;
-        UpdateInfo Fail(string err) => new(CurrentVersion, null, false, null, null, null, "https://github.com/" + Repo + "/releases", null, 0, null, 0, now, err, ReadLastFailure(null));
+        UpdateInfo Fail(string err) => new(CurrentVersion, null, false, null, null, null, "https://github.com/" + Repo + "/releases", null, 0, null, 0, now, err, ReadLastFailure(null), 0, null, null, null);
         try
         {
             using var r = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest");
@@ -177,11 +181,49 @@ public sealed class Updates : IHostedService
             if (latest.Length == 0) return Fail("The latest GitHub release has no version tag.");
             var avail = zip != null && Cmp(ParseVer(latest), ParseVer(CurrentVersion)) > 0;
             DateTimeOffset? pub = DateTimeOffset.TryParse(S(root, "published_at"), out var pd) ? pd : null;
-            return new(CurrentVersion, latest, avail, S(root, "name") ?? tag, S(root, "body"), pub, S(root, "html_url"), zip, zs, apk, aps, now, null, ReadLastFailure(latest));
+            // Also look at the main branch: commits after the latest release are not built yet, so they
+            // are only reported, never installed.
+            var main = await FetchMainAsync(tag);
+            return new(CurrentVersion, latest, avail, S(root, "name") ?? tag, S(root, "body"), pub, S(root, "html_url"), zip, zs, apk, aps, now, null, ReadLastFailure(latest),
+                main.Ahead, main.Commits, main.Url, main.Error);
         }
         catch (HttpRequestException) { return Fail("Could not reach GitHub. Check the internet connection."); }
         catch (TaskCanceledException) { return Fail("GitHub did not answer in time. Check the internet connection."); }
         catch (Exception ex) { return Fail("Could not read the GitHub answer: " + ex.Message); }
+    }
+
+    /// <summary>Commits on the main branch that are newer than the latest release tag (compare API).</summary>
+    private static async Task<MainInfo> FetchMainAsync(string tag)
+    {
+        try
+        {
+            using var r = await Http.GetAsync($"https://api.github.com/repos/{Repo}/compare/{Uri.EscapeDataString(tag)}...{MainBranch}");
+            if (!r.IsSuccessStatusCode)
+                return new(0, null, null, (int)r.StatusCode == 403 ? "GitHub refused the main branch check (rate limit)." : $"GitHub answered {(int)r.StatusCode} for the main branch check.");
+            using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+            var root = doc.RootElement;
+            int ahead = root.TryGetProperty("ahead_by", out var ab) && ab.TryGetInt32(out var n) ? n : 0;
+            string? S(string k) => root.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var commits = new List<MainCommitInfo>();
+            if (ahead > 0 && root.TryGetProperty("commits", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                foreach (var c in arr.EnumerateArray().Reverse().Take(5))
+                {
+                    var sha = c.TryGetProperty("sha", out var sv) && sv.ValueKind == JsonValueKind.String ? sv.GetString() ?? "" : "";
+                    if (sha.Length > 7) sha = sha[..7];
+                    string msg = "", date = "";
+                    if (c.TryGetProperty("commit", out var cc) && cc.ValueKind == JsonValueKind.Object)
+                    {
+                        if (cc.TryGetProperty("message", out var mv) && mv.ValueKind == JsonValueKind.String) msg = (mv.GetString() ?? "").Split('\n')[0].Trim();
+                        if (cc.TryGetProperty("author", out var au) && au.ValueKind == JsonValueKind.Object && au.TryGetProperty("date", out var dv) && dv.ValueKind == JsonValueKind.String) date = dv.GetString() ?? "";
+                    }
+                    DateTimeOffset? at = DateTimeOffset.TryParse(date, out var d) ? d : null;
+                    commits.Add(new(sha, msg, at));
+                }
+            return new(ahead, commits, S("html_url"), null);
+        }
+        catch (HttpRequestException) { return new(0, null, null, "Could not reach GitHub to check the main branch."); }
+        catch (TaskCanceledException) { return new(0, null, null, "GitHub did not answer in time for the main branch check."); }
+        catch (Exception ex) { return new(0, null, null, "Could not read the main branch answer: " + ex.Message); }
     }
 
     private static async Task DownloadAsync(string url, string path)

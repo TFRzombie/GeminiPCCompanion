@@ -761,9 +761,17 @@
       const head = u.updateAvailable
         ? `<div class="notice info"><b>A new version is ready: v${esc(u.latest)}</b><br>You have v${esc(u.current)}. ${relLink(u.url)}${when}</div>`
         : `<div class="row wrap"><span class="pill ok">Up to date</span><span class="small muted">v${esc(u.current)} is the latest release on GitHub${when} · ${relLink(u.url)}</span></div>`;
+      // New commits on main after the latest release: shown only, never installed (there is no built file yet).
+      const mainRow = u.mainAhead > 0
+        ? `<div class="notice info" style="margin-top:12px"><b>New code on main: ${u.mainAhead} commit${u.mainAhead === 1 ? '' : 's'} since v${esc(u.latest || '')}</b><br><span class="small">This code is not built yet. It will arrive in a later release; the update buttons below only install built releases.</span>`
+          + ((u.mainCommits || []).length ? `<div class="small" style="margin-top:6px;line-height:1.5">${u.mainCommits.map(c => `<div><code>${esc(c.sha)}</code> ${esc(c.message)}${c.at ? ` <span class="muted">· ${time(c.at)}</span>` : ''}</div>`).join('')}${u.mainAhead > u.mainCommits.length ? `<div class="muted">and ${u.mainAhead - u.mainCommits.length} more</div>` : ''}</div>` : '')
+          + (u.mainUrl ? `<div class="small" style="margin-top:6px"><a href="${esc(u.mainUrl)}" target="_blank" rel="noopener" style="color:var(--red2)">See the changes on GitHub</a></div>` : '') + `</div>`
+        : '';
       el.innerHTML = `<div class="row wrap" style="margin-bottom:12px"><span>This PC: <b>Gemini PC Companion ${esc(u.current)}</b></span><span class="grow"></span><button class="btn sm" id="updCheck">${ico('history', 13)}Check again</button></div>`
         + head
         + autoRow()
+        + mainRow
+        + (u.mainError ? `<div class="small muted" style="margin-top:8px">Main branch check: ${esc(u.mainError)}</div>` : '')
         + (u.lastFailure ? `<div class="notice" style="margin-top:12px">${ico('alert', 14)} ${esc(u.lastFailure)}</div>` : '')
         + (u.updateAvailable ? `<div class="row wrap" style="margin-top:12px"><button class="btn pri" id="updDesk">${ico('monitor', 14)}Update the Windows app to ${esc(u.latest)}</button><span class="small muted">Downloads the release zip (${(u.desktopSize / 1048576).toFixed(1)} MB), replaces the app files and restarts the companion. Settings stay.</span></div><div class="small" id="updDeskOut" style="margin-top:8px"></div>` : '')
         + (u.notes ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">What's new in v${esc(u.latest)}</div><div class="updnotes">${esc(plainNotes(u.notes.trim()))}</div></div>` : '')

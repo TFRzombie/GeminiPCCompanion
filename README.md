@@ -195,7 +195,9 @@ The key is stored encrypted on this PC and is sent only to Google's Gemini API.
 
 **Updates for the Windows app and the phone app**
 1. Sidebar → **Settings** → tab **Updates**. The app checks your GitHub releases page for anything new
-   and shows the release notes. Click **Check again** to check once more.
+   and shows the release notes. Click **Check again** to check once more. It also checks the `main`
+   branch: new commits after the latest release are listed there, but they are not built yet, so the
+   app only tells you about them and never installs them. Wait for a release to get that code.
 2. **Update automatically** is on by default. The companion checks when it starts and every 6 hours,
    downloads a newer Windows app release and restarts to finish the update. Turn the switch off to
    keep updates manual.
