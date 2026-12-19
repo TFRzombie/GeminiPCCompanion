@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.10 - 2026-12-19
+
+- README: new section **Screen burn-in protection and display look**. It says how the protection works and where to turn it off (Display → Themes & motion).
+- Settings → Updates: release notes with an unmatched mark no longer damage normal text. A file name like `update_.txt` keeps its underscore, and a lone `*` between spaces (like `2 * 3`) is kept. Only marks that look like Markdown signs (`*word`, `word*`, a broken link, a single backtick) are removed.
+- Burn-in protection: the picture position is written as `calc(50% - 5px)` (or `50%` at the center), not `calc(50% + -5px)`. The slow movement turns off with **Reduce motion** through the stylesheet, not an inline style.
+- Windows app version 1.3.10; Android app 1.3.10 (version code 18).
+
 ## 1.3.9 - 2026-12-19
 
 - Screen burn-in protection for the display (the PC display window and the phone): every minute the whole picture moves a few pixels in a slow loop around the center, so pixels that stay lit for hours do not burn into the screen. It is on by default.

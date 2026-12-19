@@ -193,6 +193,14 @@ The key is stored encrypted on this PC and is sent only to Google's Gemini API.
    Spotify's developer page once, copy the Redirect URI shown there, paste the Client ID back, and
    click **Auto-connect Spotify**. Control from Spotify's API needs Spotify Premium.
 
+**Screen burn-in protection and display look**
+1. Screen burn-in protection is on by default. Every minute the whole picture on the display (the PC
+   window and the phone) moves a few pixels in a slow loop, so pixels that stay lit for hours do not
+   burn into the screen. The layout editor preview does not move.
+2. To turn it off, open sidebar → **Display** → **Themes & motion** and clear **Screen burn-in
+   protection**. Layout, theme, background, clock and other display settings are on the same page
+   and in **Layout editor**.
+
 **Updates for the Windows app and the phone app**
 1. Sidebar → **Settings** → tab **Updates**. The app checks your GitHub releases page for anything new
    and shows the release notes. Click **Check again** to check once more. It also checks the `main`

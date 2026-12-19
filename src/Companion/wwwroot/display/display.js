@@ -39,8 +39,8 @@
   function applyBurn() {
     if (!burnOn()) { burnIdx = 0; stage.style.left = '50%'; stage.style.top = '50%'; return; }
     const p = BURN_STEPS[burnIdx % BURN_STEPS.length];
-    stage.style.transition = D().reducedMotion ? 'none' : '';
-    stage.style.left = `calc(50% + ${p[0]}px)`; stage.style.top = `calc(50% + ${p[1]}px)`;
+    const pos = v => v === 0 ? '50%' : `calc(50% ${v < 0 ? '-' : '+'} ${Math.abs(v)}px)`;
+    stage.style.left = pos(p[0]); stage.style.top = pos(p[1]);
   }
   setInterval(() => {
     if (!burnOn() || document.hidden) return;

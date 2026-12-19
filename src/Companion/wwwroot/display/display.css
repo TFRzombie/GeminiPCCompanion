@@ -5,6 +5,7 @@ html,body{height:100%;width:100%;background:#000;overflow:hidden;overflow:clip;p
   border:1px solid #2a1114;border-radius:18px;overflow:hidden;display:grid;grid-template-rows:50px 1fr 40px;
   box-shadow:0 0 0 1px #000,0 0 calc(60px*var(--glow)) rgba(var(--accent-rgb),.08);font-size:calc(16px*var(--font-scale))}
 #stage.fill{border-radius:0;border:0}
+html[data-reduced="1"] #stage{transition:none}
 
 /* ===== top bar ===== */
 .top{display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);background:#09090b}
