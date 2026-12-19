@@ -146,7 +146,7 @@
 
   // ---------------- default display config ----------------
   G.defaultDisplay = () => ({
-    theme: 'dark-red', background: { kind: 'lines', id: '', dim: 0.55, blur: 0, panels: 0.82 }, quickButtons: null, adaptive: true, aiClockWhenIdle: true, themeOverrides: {}, customTheme: {}, animSpeed: 1, animIntensity: 1, reducedMotion: false, density: 'normal', fontScale: 1, gap: 12,
+    theme: 'dark-red', background: { kind: 'lines', id: '', dim: 0.55, blur: 0, panels: 0.82 }, quickButtons: null, adaptive: true, aiClockWhenIdle: true, themeOverrides: {}, customTheme: {}, animSpeed: 1, animIntensity: 1, reducedMotion: false, burnIn: true, density: 'normal', fontScale: 1, gap: 12,
     activeLayout: 'command', notifyPosition: 'top-left', notifySeconds: 6, notificationExpandSeconds: 10, speechTailSeconds: 5,
     clock: { idleEnabled: true, idleMinutes: 5, style: 'split', showSeconds: true, h24: false, side: ['pc', 'media'] },
     layouts: G.defaultLayouts(),

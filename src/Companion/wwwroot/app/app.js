@@ -503,6 +503,7 @@
       ['Hide unused boxes', `<input type="checkbox" data-p="adaptive" ${d.adaptive !== false ? 'checked' : ''}>`, 'No game open, nothing playing on Spotify, no new notifications: those boxes step aside and the others grow into the space.'],
       ['Clock in the AI box', `<input type="checkbox" data-p="aiClockWhenIdle" ${d.aiClockWhenIdle !== false ? 'checked' : ''}>`, 'Shows the time while the assistant is idle; “Hey Gemini” brings the assistant back.'],
       ['Reduce motion', `<input type="checkbox" data-p="reducedMotion" ${d.reducedMotion ? 'checked' : ''}>`, 'Turns off movement; data still updates.'],
+      ['Screen burn-in protection', `<input type="checkbox" data-p="burnIn" ${d.burnIn !== false ? 'checked' : ''}>`, 'Moves the whole picture a few pixels every minute in a slow loop, so pixels that stay lit for hours do not burn into the screen. On by default; turn it off to keep the picture still.'],
       ['Density', `<select class="in" data-p="density">${['compact', 'normal', 'comfortable'].map(x => `<option ${x === (d.density || 'normal') ? 'selected' : ''}>${x}</option>`).join('')}</select>`],
       ['Text size', rng('fontScale', .8, 1.3, .05, d.fontScale ?? 1, '×')],
       ['Widget gap', rng('gap', 4, 24, 1, d.gap ?? 12, 'px')],

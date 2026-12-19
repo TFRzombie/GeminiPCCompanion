@@ -29,6 +29,24 @@
   }
   addEventListener('resize', fit); fit();
 
+  // ---------------- screen burn-in protection ----------------
+  // Every minute the whole picture moves a few pixels in a slow loop (9 spots around the center),
+  // so pixels that stay lit for hours do not keep burning in the same place. On by default;
+  // turn it off in Themes & motion (display.burnIn = false). The layout editor preview does not move.
+  const BURN_STEPS = [[0, 0], [-5, 0], [-5, -4], [0, -4], [5, -4], [5, 0], [5, 4], [0, 4], [-5, 4]];
+  let burnIdx = 0;
+  const burnOn = () => !preview && D().burnIn !== false;
+  function applyBurn() {
+    if (!burnOn()) { burnIdx = 0; stage.style.left = '50%'; stage.style.top = '50%'; return; }
+    const p = BURN_STEPS[burnIdx % BURN_STEPS.length];
+    stage.style.transition = D().reducedMotion ? 'none' : '';
+    stage.style.left = `calc(50% + ${p[0]}px)`; stage.style.top = `calc(50% + ${p[1]}px)`;
+  }
+  setInterval(() => {
+    if (!burnOn() || document.hidden) return;
+    burnIdx++; applyBurn();
+  }, 60000);
+
   // ---------------- background: default lines, solid, or a Wallpaper Engine wallpaper ----------------
   const bg = document.createElement('div'); bg.id = 'bg'; stage.prepend(bg);
   let bgSig = '';
@@ -480,8 +498,8 @@
   });
 
   // ---------------- boot ----------------
-  GPC.on('ready', () => { GPC.applyTheme(D()); applyBg(); renderLayout(true); chrome(); approvals(); });
-  GPC.on('config', () => { GPC.applyTheme(D()); applyBg(); renderLayout(); chrome(); });
+  GPC.on('ready', () => { GPC.applyTheme(D()); applyBg(); applyBurn(); renderLayout(true); chrome(); approvals(); });
+  GPC.on('config', () => { GPC.applyTheme(D()); applyBg(); applyBurn(); renderLayout(); chrome(); });
   if (preview) {
     addEventListener('message', e => {
       if (e.origin !== location.origin || !e.data || e.data.type !== 'preview') return;

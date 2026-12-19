@@ -1,6 +1,6 @@
 /* Mini display: 1920x640 design stage (3:1), scaled to fit the real screen. */
 html,body{height:100%;width:100%;background:#000;overflow:hidden;overflow:clip;position:fixed;inset:0;margin:0;touch-action:manipulation}
-#stage{position:absolute;left:50%;top:50%;width:1920px;height:640px;transform-origin:center center;
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:640px;transform-origin:center center;transition:left 3s linear,top 3s linear;
   background:radial-gradient(900px 300px at 50% -10%,rgba(var(--accent-rgb),calc(.09*var(--glow))),transparent 70%),var(--bg);
   border:1px solid #2a1114;border-radius:18px;overflow:hidden;display:grid;grid-template-rows:50px 1fr 40px;
   box-shadow:0 0 0 1px #000,0 0 calc(60px*var(--glow)) rgba(var(--accent-rgb),.08);font-size:calc(16px*var(--font-scale))}

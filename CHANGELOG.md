@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.9 - 2026-12-19
+
+- Screen burn-in protection for the display (the PC display window and the phone): every minute the whole picture moves a few pixels in a slow loop around the center, so pixels that stay lit for hours do not burn into the screen. It is on by default.
+- Turn it off in Display → Themes & motion → **Screen burn-in protection**. The layout editor preview does not move.
+- Windows app version 1.3.9; Android app 1.3.9 (version code 17).
+
 ## 1.3.8 - 2026-12-19
 
 - Desktop update: the companion now checks the SHA-256 hash of the downloaded release zip against the `GeminiPCCompanion-win-x64.zip.sha256` file in the release. If the hash does not match, it stops and changes nothing. Releases that have no hash file are not checked, and the log says so.
