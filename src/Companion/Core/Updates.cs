@@ -16,12 +16,12 @@ namespace Companion.Core;
 /// </summary>
 public sealed class Updates : IHostedService
 {
-    public const string Repo = "TFRzombie/GeminiPCCompanion";
-    public const string ZipAsset = "GeminiPCCompanion-win-x64.zip";
-    public const string ApkAsset = "GeminiDeck.apk";
-    public const string MainBranch = "main";
+    private const string Repo = "TFRzombie/GeminiPCCompanion";
+    private const string ZipAsset = "GeminiPCCompanion-win-x64.zip";
+    private const string ApkAsset = "GeminiDeck.apk";
+    private const string MainBranch = "main";
     /// <summary>How often the auto update asks GitHub for a newer release.</summary>
-    public const int AutoEveryHours = 6;
+    private const int AutoEveryHours = 6;
     private static readonly TimeSpan AutoFirstDelay = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan AutoRetryDelay = TimeSpan.FromHours(24);
     // Remembers the last automatic update try, so a failed install cannot restart the app in a loop.
@@ -58,8 +58,26 @@ public sealed class Updates : IHostedService
     }
 
     // ---- automatic updates: off when the user turns the switch off; on by default ----
-    public Task StartAsync(CancellationToken ct) { _ = Task.Run(() => AutoLoop(ct)); return Task.CompletedTask; }
+    public Task StartAsync(CancellationToken ct)
+    {
+        _ = Task.Run(async () => { CleanLeftovers(); await AutoLoop(ct); });
+        return Task.CompletedTask;
+    }
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+
+    // Delete a zip or APK that an earlier update left behind (a crash or a killed helper).
+    private static void CleanLeftovers()
+    {
+        string[] files =
+        {
+            Path.Combine(StageRoot, ZipAsset),          // old layout before the desktop subfolder
+            Path.Combine(DesktopStageDir, ZipAsset),
+            Path.Combine(PhoneStageDir, ApkAsset),
+        };
+        foreach (var f in files) { try { if (File.Exists(f)) File.Delete(f); } catch { } }
+        foreach (var d in new[] { Path.Combine(StageRoot, "app"), Path.Combine(DesktopStageDir, "app") })
+            try { if (Directory.Exists(d)) Directory.Delete(d, true); } catch { }
+    }
 
     private async Task AutoLoop(CancellationToken ct)
     {
@@ -112,11 +130,10 @@ public sealed class Updates : IHostedService
     }
 
     public sealed record UpdateInfo(string Current, string? Latest, bool UpdateAvailable, string? Name, string? Notes,
-        DateTimeOffset? PublishedAt, string? Url, string? DesktopUrl, long DesktopSize, string? ApkUrl, long ApkSize,
-        DateTimeOffset CheckedAt, string? Error, string? LastFailure,
+        DateTimeOffset? PublishedAt, string? Url, string? DesktopUrl, long DesktopSize, string? ApkUrl,
+        string? Error, string? LastFailure,
         int MainAhead, List<MainCommitInfo>? MainCommits, string? MainUrl, string? MainError);
     public sealed record MainCommitInfo(string Sha, string Message, DateTimeOffset? At);
-    private sealed record MainInfo(int Ahead, List<MainCommitInfo>? Commits, string? Url, string? Error);
     // Written by the update helper after the file copy: tells the next start if the update really finished.
     private sealed record UpdateOutcome(bool Ok, string? Version, string? Error, DateTimeOffset At);
     private static string ResultFile => Path.Combine(AppPaths.Root, "update-result.json");
@@ -133,7 +150,7 @@ public sealed class Updates : IHostedService
         catch { return null; }
     }
     public sealed record StepResult(string Name, bool Ok, string Detail);
-    public sealed record UpdateResult(bool Ok, string Message, bool Restarting = false, List<StepResult>? Steps = null);
+    public sealed record UpdateResult(bool Ok, string Message, List<StepResult>? Steps = null);
 
     private static (int a, int b, int c) ParseVer(string? s)
     {
@@ -156,8 +173,7 @@ public sealed class Updates : IHostedService
 
     private static async Task<UpdateInfo> FetchAsync()
     {
-        var now = DateTimeOffset.Now;
-        UpdateInfo Fail(string err) => new(CurrentVersion, null, false, null, null, null, "https://github.com/" + Repo + "/releases", null, 0, null, 0, now, err, ReadLastFailure(null), 0, null, null, null);
+        UpdateInfo Fail(string err) => new(CurrentVersion, null, false, null, null, null, "https://github.com/" + Repo + "/releases", null, 0, null, err, ReadLastFailure(null), 0, null, null, null);
         try
         {
             using var r = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest");
@@ -168,14 +184,14 @@ public sealed class Updates : IHostedService
             var root = doc.RootElement;
             string? S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             var tag = S(root, "tag_name") ?? "";
-            string? zip = null, apk = null; long zs = 0, aps = 0;
+            string? zip = null, apk = null; long zs = 0;
             if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
                 foreach (var a in assets.EnumerateArray())
                 {
                     var n = S(a, "name"); var u = S(a, "browser_download_url"); if (u == null) continue;
                     var sz = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var l) ? l : 0;
                     if (n == ZipAsset) { zip = u; zs = sz; }
-                    else if (n == ApkAsset) { apk = u; aps = sz; }
+                    else if (n == ApkAsset) { apk = u; }
                 }
             var latest = tag.TrimStart('v', 'V');
             if (latest.Length == 0) return Fail("The latest GitHub release has no version tag.");
@@ -183,9 +199,9 @@ public sealed class Updates : IHostedService
             DateTimeOffset? pub = DateTimeOffset.TryParse(S(root, "published_at"), out var pd) ? pd : null;
             // Also look at the main branch: commits after the latest release are not built yet, so they
             // are only reported, never installed.
-            var main = await FetchMainAsync(tag);
-            return new(CurrentVersion, latest, avail, S(root, "name") ?? tag, S(root, "body"), pub, S(root, "html_url"), zip, zs, apk, aps, now, null, ReadLastFailure(latest),
-                main.Ahead, main.Commits, main.Url, main.Error);
+            var (mainAhead, mainCommits, mainUrl, mainError) = await FetchMainAsync(tag);
+            return new(CurrentVersion, latest, avail, S(root, "name") ?? tag, S(root, "body"), pub, S(root, "html_url"), zip, zs, apk, null, ReadLastFailure(latest),
+                mainAhead, mainCommits, mainUrl, mainError);
         }
         catch (HttpRequestException) { return Fail("Could not reach GitHub. Check the internet connection."); }
         catch (TaskCanceledException) { return Fail("GitHub did not answer in time. Check the internet connection."); }
@@ -193,13 +209,13 @@ public sealed class Updates : IHostedService
     }
 
     /// <summary>Commits on the main branch that are newer than the latest release tag (compare API).</summary>
-    private static async Task<MainInfo> FetchMainAsync(string tag)
+    private static async Task<(int Ahead, List<MainCommitInfo>? Commits, string? Url, string? Error)> FetchMainAsync(string tag)
     {
         try
         {
             using var r = await Http.GetAsync($"https://api.github.com/repos/{Repo}/compare/{Uri.EscapeDataString(tag)}...{MainBranch}");
             if (!r.IsSuccessStatusCode)
-                return new(0, null, null, (int)r.StatusCode == 403 ? "GitHub refused the main branch check (rate limit)." : $"GitHub answered {(int)r.StatusCode} for the main branch check.");
+                return (0, null, null, (int)r.StatusCode == 403 ? "GitHub refused the main branch check (rate limit)." : $"GitHub answered {(int)r.StatusCode} for the main branch check.");
             using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
             var root = doc.RootElement;
             int ahead = root.TryGetProperty("ahead_by", out var ab) && ab.TryGetInt32(out var n) ? n : 0;
@@ -219,11 +235,11 @@ public sealed class Updates : IHostedService
                     DateTimeOffset? at = DateTimeOffset.TryParse(date, out var d) ? d : null;
                     commits.Add(new(sha, msg, at));
                 }
-            return new(ahead, commits, S("html_url"), null);
+            return (ahead, commits, S("html_url"), null);
         }
-        catch (HttpRequestException) { return new(0, null, null, "Could not reach GitHub to check the main branch."); }
-        catch (TaskCanceledException) { return new(0, null, null, "GitHub did not answer in time for the main branch check."); }
-        catch (Exception ex) { return new(0, null, null, "Could not read the main branch answer: " + ex.Message); }
+        catch (HttpRequestException) { return (0, null, null, "Could not reach GitHub to check the main branch."); }
+        catch (TaskCanceledException) { return (0, null, null, "GitHub did not answer in time for the main branch check."); }
+        catch (Exception ex) { return (0, null, null, "Could not read the main branch answer: " + ex.Message); }
     }
 
     private static async Task DownloadAsync(string url, string path)
@@ -253,6 +269,7 @@ public sealed class Updates : IHostedService
     public async Task<UpdateResult> InstallDesktopAsync()
     {
         if (!TryBegin()) return new(false, "Another update is already running. Wait for it to finish.");
+        var staged = false;
         try
         {
             var info = await FetchAsync();
@@ -280,8 +297,9 @@ public sealed class Updates : IHostedService
             { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = DesktopStageDir };
             Process.Start(psi);
             Log.Info($"Desktop update to {info.Latest} staged; restarting");
+            staged = true; // keep the busy lock until the app shuts down; no other update may start
             _ = Task.Run(async () => { await Task.Delay(1200); _life.StopApplication(); });
-            return new(true, $"Version {info.Latest} is downloaded. The app restarts now and finishes the update.", true);
+            return new(true, $"Version {info.Latest} is downloaded. The app restarts now and finishes the update.");
         }
         catch (Exception ex)
         {
@@ -289,14 +307,14 @@ public sealed class Updates : IHostedService
             Log.Warn("Desktop update failed: " + ex.Message);
             return new(false, "Update failed: " + ex.Message);
         }
-        finally { End(); }
+        finally { if (!staged) End(); }
     }
 
     // Remove the downloaded zip and unpacked files when an update stops before the helper starts.
     private static void CleanDesktopStage()
     {
-        try { var z = Path.Combine(DesktopStageDir, ZipAsset); if (File.Exists(z)) File.Delete(z); } catch { }
-        try { var a = Path.Combine(DesktopStageDir, "app"); if (Directory.Exists(a)) Directory.Delete(a, true); } catch { }
+        foreach (var p in new[] { Path.Combine(DesktopStageDir, ZipAsset), Path.Combine(DesktopStageDir, "app") })
+            try { if (File.Exists(p)) File.Delete(p); else if (Directory.Exists(p)) Directory.Delete(p, true); } catch { }
     }
 
     private const string UpdaterScript = """
@@ -349,29 +367,33 @@ else { Start-Process -FilePath $exe -WorkingDirectory $dst }
     public async Task<UpdateResult> InstallPhoneApkAsync()
     {
         if (!TryBegin()) return new(false, "Another update is already running. Wait for it to finish.");
+        string? apk = null;
         try
         {
             var info = await FetchAsync();
             if (info.Error != null) return new(false, info.Error);
             if (info.ApkUrl == null) return new(false, "The latest release has no GeminiDeck.apk file.");
             ResetDir(PhoneStageDir);
-            var apk = Path.Combine(PhoneStageDir, ApkAsset);
+            apk = Path.Combine(PhoneStageDir, ApkAsset);
             await DownloadAsync(info.ApkUrl, apk);
             var steps = await _phone.SetupPhone(true, apk);
-            try { File.Delete(apk); } catch { }
             var ok = steps.All(s => s.Ok);
             var stepsOut = steps.Select(s => new StepResult(s.Name, s.Ok, s.Detail)).ToList();
             // Report the version the phone itself reports after the install, not just the release tag.
             var installedVer = ok ? await _phone.InstalledAppVersion() : null;
             var msg = ok ? $"GeminiDeck {installedVer ?? info.Latest} is installed on the phone and the display is open." : "The phone update did not finish. Read the steps below.";
             Log.Info("Phone APK update: " + string.Join(", ", steps.Select(x => x.Name + "=" + x.Ok)));
-            return new(ok, msg, false, stepsOut);
+            return new(ok, msg, stepsOut);
         }
         catch (Exception ex)
         {
             Log.Warn("Phone update failed: " + ex.Message);
             return new(false, "Update failed: " + ex.Message);
         }
-        finally { End(); }
+        finally
+        {
+            if (apk != null) { try { if (File.Exists(apk)) File.Delete(apk); } catch { } }
+            End();
+        }
     }
 }

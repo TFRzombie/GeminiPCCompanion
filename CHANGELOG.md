@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 - 2026-12-19
 
-- Nothing yet.
+- The update progress wait in Settings → Updates uses the normal cached check, so it no longer calls GitHub with `force=true` every few seconds. It started with 1.2.2; confirmed here.
+- The desktop busy lock now stays set until the companion shuts down after an update is staged. A desktop or phone update cannot start during the restart.
+- Leftover update files are deleted at startup: a zip or APK left behind by a crashed update, an unpacked `app` folder in the desktop or old top-level temp folder, plus the old top-level zip from before 1.2.2. The phone APK is also deleted when a phone install throws an error.
+- Dead code removed: the unused `MainInfo` record is now a tuple, the update constants are private, and three unused fields are gone (`ApkSize`, `CheckedAt` on the update answer and `Restarting` on the update result).
+- Windows app version 1.3.1; Android app 1.3.1 (version code 9).
 
 ## 1.3.0 - 2026-12-19
 
