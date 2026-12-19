@@ -715,13 +715,24 @@
     // Light formatting for release notes: bold headings and bold/italic text, a simple bullet, links.
     // Markdown signs (##, **, backticks) are removed. Input is escaped first.
     function lightNotes(text) {
-      const inline = s => esc(s)
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-        .replace(/__([^_]+)__/g, '<b>$1</b>')
-        .replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
-        .replace(/(^|\s)_([^_\n]+)_(?=[\s.,;:!?)]|$)/g, '$1<i>$2</i>')
-        .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:var(--red2)">$1</a>');
+      const inline = s => {
+        // Code spans are set aside first, so their text is not touched by the other rules.
+        const codes = [];
+        let t = esc(s).replace(/`([^`]+)`/g, (_, c) => '\u0000' + (codes.push('<code>' + c + '</code>') - 1) + '\u0000');
+        t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+          .replace(/__([^_]+)__/g, '<b>$1</b>')
+          .replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
+          .replace(/(^|\s)_([^_\n]+)_(?=[\s.,;:!?)]|$)/g, '$1<i>$2</i>')
+          .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:var(--red2)">$1</a>')
+          // Marks left without a pair: show the text and drop the raw Markdown signs.
+          .replace(/\[([^\]\n]+)\]\([^)\n]*\)?/g, '$1')
+          .replace(/`/g, '')
+          .replace(/\*\*|__/g, '')
+          .replace(/\*/g, '')
+          .replace(/(^|[\s(])_(?=[^\s_])/g, '$1')
+          .replace(/([^\s_])_(?=$|[\s).,;:!?])/g, '$1');
+        return t.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
+      };
       const out = [];
       for (const raw of text.replace(/\r/g, '').split('\n')) {
         const line = raw.trimEnd().replace(/^\s*>\s?/, '');

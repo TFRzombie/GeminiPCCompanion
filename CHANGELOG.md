@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.8 - 2026-12-19
+
+- Desktop update: the companion now checks the SHA-256 hash of the downloaded release zip against the `GeminiPCCompanion-win-x64.zip.sha256` file in the release. If the hash does not match, it stops and changes nothing. Releases that have no hash file are not checked, and the log says so.
+- Desktop update helper: before it copies the new files, it backs up the old app folder. If the file copy fails, it puts the old files back and says so in the failure notice. If the backup itself fails, nothing is copied.
+- Settings → Updates: the new-commits list for `main` now asks GitHub for the newest 5 commits, so a long list (more than 250 commits) no longer hides them.
+- Settings → Updates: release notes with an unmatched mark (`**bold`, a single backtick, a broken link) now show the plain text without the raw Markdown signs.
+- Windows app version 1.3.8; Android app 1.3.8 (version code 16).
+
 ## 1.3.7 - 2026-12-19
 
 - Phone over USB: the phone state and the phone APK update now pick the phone from the `adb devices -l` list itself, by model, and never use a VR headset as the phone. A Motorola phone is picked first; otherwise the first connected device that is not a headset. If only a Quest headset is connected, or the phone is asking to allow USB debugging, the app shows that notice instead of falling back to the headset.

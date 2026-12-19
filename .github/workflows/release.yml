@@ -46,6 +46,8 @@ jobs:
           cp apk/GeminiDeck.apk pkg/android/GeminiDeck.apk
           cp apk/GeminiDeck.apk .
           cd pkg && zip -qr ../GeminiPCCompanion-win-x64.zip .
+      - name: Hash the zip
+        run: sha256sum GeminiPCCompanion-win-x64.zip > GeminiPCCompanion-win-x64.zip.sha256
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,4 +55,4 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 || gh release create "$TAG" -R "$REPO" --title "Gemini PC Companion ${TAG#v}" --generate-notes
-          gh release upload "$TAG" -R "$REPO" GeminiPCCompanion-win-x64.zip GeminiDeck.apk --clobber
+          gh release upload "$TAG" -R "$REPO" GeminiPCCompanion-win-x64.zip GeminiPCCompanion-win-x64.zip.sha256 GeminiDeck.apk --clobber

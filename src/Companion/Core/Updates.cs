@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Companion.Integrations;
@@ -18,6 +19,7 @@ public sealed class Updates : IHostedService
 {
     private const string Repo = "TFRzombie/GeminiPCCompanion";
     private const string ZipAsset = "GeminiPCCompanion-win-x64.zip";
+    private const string ZipHashAsset = ZipAsset + ".sha256";
     private const string ApkAsset = "GeminiDeck.apk";
     private const string MainBranch = "main";
     /// <summary>How often the auto update asks GitHub for a newer release.</summary>
@@ -132,7 +134,8 @@ public sealed class Updates : IHostedService
     public sealed record UpdateInfo(string Current, string? Latest, bool UpdateAvailable, string? Name, string? Notes,
         DateTimeOffset? PublishedAt, string? Url, string? DesktopUrl, long DesktopSize, string? ApkUrl,
         string? Error, string? LastFailure,
-        int MainAhead, List<MainCommitInfo>? MainCommits, string? MainUrl, string? MainError);
+        int MainAhead, List<MainCommitInfo>? MainCommits, string? MainUrl, string? MainError,
+        string? DesktopHashUrl);
     public sealed record MainCommitInfo(string Sha, string Message, DateTimeOffset? At);
     // Written by the update helper after the file copy: tells the next start if the update really finished.
     private sealed record UpdateOutcome(bool Ok, string? Version, string? Error, DateTimeOffset At);
@@ -173,7 +176,7 @@ public sealed class Updates : IHostedService
 
     private static async Task<UpdateInfo> FetchAsync()
     {
-        UpdateInfo Fail(string err) => new(CurrentVersion, null, false, null, null, null, "https://github.com/" + Repo + "/releases", null, 0, null, err, ReadLastFailure(null), 0, null, null, null);
+        UpdateInfo Fail(string err) => new(CurrentVersion, null, false, null, null, null, "https://github.com/" + Repo + "/releases", null, 0, null, err, ReadLastFailure(null), 0, null, null, null, null);
         try
         {
             using var r = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest");
@@ -184,7 +187,7 @@ public sealed class Updates : IHostedService
             var root = doc.RootElement;
             string? S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             var tag = S(root, "tag_name") ?? "";
-            string? zip = null, apk = null; long zs = 0;
+            string? zip = null, apk = null, hashUrl = null; long zs = 0;
             if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
                 foreach (var a in assets.EnumerateArray())
                 {
@@ -192,6 +195,7 @@ public sealed class Updates : IHostedService
                     var sz = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var l) ? l : 0;
                     if (n == ZipAsset) { zip = u; zs = sz; }
                     else if (n == ApkAsset) { apk = u; }
+                    else if (n == ZipHashAsset) { hashUrl = u; }
                 }
             var latest = tag.TrimStart('v', 'V');
             if (latest.Length == 0) return Fail("The latest GitHub release has no version tag.");
@@ -201,7 +205,7 @@ public sealed class Updates : IHostedService
             // are only reported, never installed.
             var (mainAhead, mainCommits, mainUrl, mainError) = await FetchMainAsync(tag);
             return new(CurrentVersion, latest, avail, S(root, "name") ?? tag, S(root, "body"), pub, S(root, "html_url"), zip, zs, apk, null, ReadLastFailure(latest),
-                mainAhead, mainCommits, mainUrl, mainError);
+                mainAhead, mainCommits, mainUrl, mainError, hashUrl);
         }
         catch (HttpRequestException) { return Fail("Could not reach GitHub. Check the internet connection."); }
         catch (TaskCanceledException) { return Fail("GitHub did not answer in time. Check the internet connection."); }
@@ -221,25 +225,49 @@ public sealed class Updates : IHostedService
             int ahead = root.TryGetProperty("ahead_by", out var ab) && ab.TryGetInt32(out var n) ? n : 0;
             string? S(string k) => root.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             var commits = new List<MainCommitInfo>();
-            if (ahead > 0 && root.TryGetProperty("commits", out var arr) && arr.ValueKind == JsonValueKind.Array)
-                foreach (var c in arr.EnumerateArray().Reverse().Take(5))
-                {
-                    var sha = c.TryGetProperty("sha", out var sv) && sv.ValueKind == JsonValueKind.String ? sv.GetString() ?? "" : "";
-                    if (sha.Length > 7) sha = sha[..7];
-                    string msg = "", date = "";
-                    if (c.TryGetProperty("commit", out var cc) && cc.ValueKind == JsonValueKind.Object)
-                    {
-                        if (cc.TryGetProperty("message", out var mv) && mv.ValueKind == JsonValueKind.String) msg = (mv.GetString() ?? "").Split('\n')[0].Trim();
-                        if (cc.TryGetProperty("author", out var au) && au.ValueKind == JsonValueKind.Object && au.TryGetProperty("date", out var dv) && dv.ValueKind == JsonValueKind.String) date = dv.GetString() ?? "";
-                    }
-                    DateTimeOffset? at = DateTimeOffset.TryParse(date, out var d) ? d : null;
-                    commits.Add(new(sha, msg, at));
-                }
-            return (ahead, commits, S("html_url"), null);
+            string? listError = null;
+            if (ahead > 0)
+            {
+                // The compare answer stops at 250 commits, so ask the commits endpoint for the
+                // newest 5 directly. A long list then never hides the newest commits.
+                var recent = await FetchNewestCommitsAsync();
+                if (recent != null) commits = recent;
+                else listError = "Could not read the newest commits on the main branch.";
+            }
+            return (ahead, commits, S("html_url"), listError);
         }
         catch (HttpRequestException) { return (0, null, null, "Could not reach GitHub to check the main branch."); }
         catch (TaskCanceledException) { return (0, null, null, "GitHub did not answer in time for the main branch check."); }
         catch (Exception ex) { return (0, null, null, "Could not read the main branch answer: " + ex.Message); }
+    }
+
+    /// <summary>The newest commits on main (GitHub returns them newest first).</summary>
+    private static async Task<List<MainCommitInfo>?> FetchNewestCommitsAsync()
+    {
+        try
+        {
+            using var r = await Http.GetAsync($"https://api.github.com/repos/{Repo}/commits?sha={MainBranch}&per_page=5");
+            if (!r.IsSuccessStatusCode) return null;
+            using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
+            var list = new List<MainCommitInfo>();
+            foreach (var c in doc.RootElement.EnumerateArray())
+            {
+                if (c.ValueKind != JsonValueKind.Object) continue;
+                var sha = c.TryGetProperty("sha", out var sv) && sv.ValueKind == JsonValueKind.String ? sv.GetString() ?? "" : "";
+                if (sha.Length > 7) sha = sha[..7];
+                string msg = "", date = "";
+                if (c.TryGetProperty("commit", out var cc) && cc.ValueKind == JsonValueKind.Object)
+                {
+                    if (cc.TryGetProperty("message", out var mv) && mv.ValueKind == JsonValueKind.String) msg = (mv.GetString() ?? "").Split('\n')[0].Trim();
+                    if (cc.TryGetProperty("author", out var au) && au.ValueKind == JsonValueKind.Object && au.TryGetProperty("date", out var dv) && dv.ValueKind == JsonValueKind.String) date = dv.GetString() ?? "";
+                }
+                DateTimeOffset? at = DateTimeOffset.TryParse(date, out var d) ? d : null;
+                list.Add(new(sha, msg, at));
+            }
+            return list;
+        }
+        catch { return null; }
     }
 
     private static async Task DownloadAsync(string url, string path)
@@ -279,6 +307,13 @@ public sealed class Updates : IHostedService
             var zip = Path.Combine(DesktopStageDir, ZipAsset);
             var app = Path.Combine(DesktopStageDir, "app");
             await DownloadAsync(info.DesktopUrl, zip);
+            var hashError = await VerifyZipHashAsync(zip, info.DesktopHashUrl);
+            if (hashError != null)
+            {
+                CleanDesktopStage();
+                Log.Warn("Desktop update: " + hashError);
+                return new(false, hashError + " Nothing was changed. Try the update again.");
+            }
             ZipFile.ExtractToDirectory(zip, app);
             if (!File.Exists(Path.Combine(app, "GeminiPCCompanion.exe")))
             {
@@ -310,6 +345,27 @@ public sealed class Updates : IHostedService
         finally { if (!staged) End(); }
     }
 
+    /// <summary>
+    /// Compares the SHA-256 hash of the downloaded zip with the hash file of the release.
+    /// Returns null when the zip is good, or a short reason when the hash does not match.
+    /// </summary>
+    private static async Task<string?> VerifyZipHashAsync(string zip, string? hashUrl)
+    {
+        if (hashUrl == null)
+        {
+            Log.Warn("Desktop update: the release has no zip hash file, so the download was not checked");
+            return null;
+        }
+        string text;
+        using (var r = await Http.GetAsync(hashUrl)) { r.EnsureSuccessStatusCode(); text = await r.Content.ReadAsStringAsync(); }
+        var expected = (text.Trim().Split(new[] { ' ', '\t', '\r', '\n', '*' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "");
+        if (expected.Length != 64 || !expected.All(Uri.IsHexDigit))
+            return "The release zip hash file is not valid, so the download could not be checked.";
+        var actual = await Task.Run(() => { using var fs = File.OpenRead(zip); return Convert.ToHexString(SHA256.HashData(fs)); });
+        if (string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase)) return null;
+        return $"The downloaded update zip is damaged: its hash does not match the release (got {actual.ToLowerInvariant()[..12]}…, expected {expected.ToLowerInvariant()[..12]}…).";
+    }
+
     // Remove the downloaded zip and unpacked files when an update stops before the helper starts.
     private static void CleanDesktopStage()
     {
@@ -323,22 +379,41 @@ $ErrorActionPreference = 'SilentlyContinue'
 # Wait for the old companion to exit (up to 60 s), then give Windows a moment to release the files.
 for ($i = 0; $i -lt 600; $i++) { if (-not (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 100 }
 Start-Sleep -Milliseconds 500
-# Copy the new files over the app folder. /IS /IT also overwrite files with the same date and size.
-& robocopy $src $dst /E /IS /IT /R:5 /W:1 /NFL /NDL /NP /NJH /NJS | Out-Null
-# robocopy exit codes 0-7 mean the copy worked; 8 or more means at least one file was not copied.
-$rc = $LASTEXITCODE
-$copyOk = ($rc -lt 8)
+$stage = Split-Path $src -Parent
+# Keep a copy of the old app files first, so a failed copy can be rolled back.
+$backup = Join-Path $stage 'backup'
+& robocopy $dst $backup /E /R:5 /W:1 /NFL /NDL /NP /NJH /NJS | Out-Null
+$backupRc = $LASTEXITCODE
+$backupOk = ($backupRc -lt 8)
+$rc = 0
+$copyOk = $False
+if ($backupOk) {
+    # Copy the new files over the app folder. /IS /IT also overwrite files with the same date and size.
+    & robocopy $src $dst /E /IS /IT /R:5 /W:1 /NFL /NDL /NP /NJH /NJS | Out-Null
+    # robocopy exit codes 0-7 mean the copy worked; 8 or more means at least one file was not copied.
+    $rc = $LASTEXITCODE
+    $copyOk = ($rc -lt 8)
+}
 $err = ''
-if (-not $copyOk) {
+if (-not $backupOk) {
+    $err = "The current app files could not be backed up (robocopy exit code $backupRc), so nothing was changed."
+} elseif (-not $copyOk) {
     $err = "The file copy did not finish (robocopy exit code $rc). Some files in the app folder could not be replaced."
-    if ($log) { Add-Content -Path $log -Value ("{0:o} [warn] Desktop update to {1} failed: {2} The old version is still running." -f (Get-Date), $version, $err) }
+    # Roll back: mirror the backup over the app folder, so new files that were copied are removed too.
+    & robocopy $backup $dst /MIR /R:5 /W:1 /NFL /NDL /NP /NJH /NJS | Out-Null
+    $rollbackRc = $LASTEXITCODE
+    if ($rollbackRc -lt 8) { $err += " The old files were put back." }
+    else { $err += " Putting the old files back also failed (robocopy exit code $rollbackRc)." }
+}
+if (-not $copyOk -and $log) {
+    Add-Content -Path $log -Value ("{0:o} [warn] Desktop update to {1} failed: {2} The old version is still running." -f (Get-Date), $version, $err)
 }
 # Tell the next start what happened, so a failed copy is reported and not hidden.
 if ($result) {
     try { @{ Ok = $copyOk; Version = $version; Error = $err; At = (Get-Date).ToString('o') } | ConvertTo-Json -Compress | Set-Content -Path $result -Encoding UTF8 } catch { }
 }
-# Remove the unpacked files and the downloaded release zip. The tiny helper script stays until the next update.
-$stage = Split-Path $src -Parent
+# Remove the backup, the unpacked files and the downloaded release zip. The tiny helper script stays until the next update.
+Remove-Item $backup -Recurse -Force
 Remove-Item $src -Recurse -Force
 Remove-Item (Join-Path $stage 'GeminiPCCompanion-win-x64.zip') -Force
 # Start the new version with the same arguments (for example --background). They arrive as Base64
