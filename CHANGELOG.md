@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Nothing yet.
+
 ## 1.3.0 - 2026-12-19
 
 - Settings → Updates now also checks the `main` branch of the GitHub repo. When `main` has commits after the latest release, a notice shows how many, with the newest commit titles, dates and a link to the changes on GitHub.
