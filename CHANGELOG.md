@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2 - 2026-12-19
+
+- Settings → Updates: release notes show with light formatting. Headings and **bold** text show as bold, *italic* as italic, code in a small box, bullets with `• `, and links are clickable. No raw Markdown signs are shown.
+- Settings → Updates: the phone connected state is refreshed every time the tab is opened, every time **Check again** is clicked, and after a phone install. A running update check no longer blocks that refresh.
+- Android build docs and script: the keystore path is `android/signing/deck.keystore` (already correct since 1.2.3; path style made consistent).
+- Windows app version 1.3.2; Android app 1.3.2 (version code 10).
+
 ## 1.3.1 - 2026-12-19
 
 - The update progress wait in Settings → Updates uses the normal cached check, so it no longer calls GitHub with `force=true` every few seconds. It started with 1.2.2; confirmed here.

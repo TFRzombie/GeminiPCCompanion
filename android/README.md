@@ -41,7 +41,7 @@ Keep the cable plugged in while you use it. If the PC says **Waiting for a phone
    ```
 
    The APK lands in `android\build\GeminiDeck.apk`, signed with the fixed key kept in the repo at
-   `android\signing\deck.keystore`, so each release installs over the old app.
+   `android/signing/deck.keystore`, so each release installs over the old app.
 
 5. Plug the phone in and press **Deck control → Set up a phone with a USB cable → Set up** in the PC app.
    It finds the APK, installs it, and opens the display in it. (Or install by hand:

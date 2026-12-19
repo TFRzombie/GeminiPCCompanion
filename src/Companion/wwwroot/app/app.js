@@ -711,23 +711,23 @@
     }
     $('#stRun').onchange = e => act(() => GPC.post('/api/startup', { enabled: e.target.checked }), e.target.checked ? 'Will start with Windows' : 'Removed from startup');
     // Updates: check the GitHub releases page, update the Windows app or the phone APK
-    let updBusy = false;
     const relLink = href => `<a href="${esc(href)}" target="_blank" rel="noopener" style="color:var(--red2)">Release page on GitHub</a>`;
-    // Turns Markdown release notes into plain text: no ##, **, backticks or bullet marks.
-    function plainNotes(text) {
-      const inline = s => s
-        .replace(/`([^`]+)`/g, '$1')
-        .replace(/\*\*([^*]+)\*\*/g, '$1')
-        .replace(/__([^_]+)__/g, '$1')
-        .replace(/\*([^*\n]+)\*/g, '$1')
-        .replace(/(^|\s)_([^_\n]+)_(?=[\s.,;:!?)]|$)/g, '$1$2')
-        .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)');
+    // Light formatting for release notes: bold headings and bold/italic text, a simple bullet, links.
+    // Markdown signs (##, **, backticks) are removed. Input is escaped first.
+    function lightNotes(text) {
+      const inline = s => esc(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+        .replace(/__([^_]+)__/g, '<b>$1</b>')
+        .replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
+        .replace(/(^|\s)_([^_\n]+)_(?=[\s.,;:!?)]|$)/g, '$1<i>$2</i>')
+        .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:var(--red2)">$1</a>');
       const out = [];
       for (const raw of text.replace(/\r/g, '').split('\n')) {
         const line = raw.trimEnd().replace(/^\s*>\s?/, '');
         let m;
         if (!line.trim() || /^\s*([-*_])\1{2,}\s*$/.test(line)) continue;
-        if ((m = line.match(/^\s*#{1,6}\s+(.*)$/))) out.push(inline(m[1]));
+        if ((m = line.match(/^\s*#{1,6}\s+(.*)$/))) out.push(`<b>${inline(m[1])}</b>`);
         else if ((m = line.match(/^\s*[-*+]\s+(.*)$/))) out.push('• ' + inline(m[1]));
         else if ((m = line.match(/^\s*(\d+)[.)]\s+(.*)$/))) out.push(m[1] + '. ' + inline(m[2]));
         else out.push(inline(line));
@@ -774,7 +774,7 @@
         + (u.mainError ? `<div class="small muted" style="margin-top:8px">Main branch check: ${esc(u.mainError)}</div>` : '')
         + (u.lastFailure ? `<div class="notice" style="margin-top:12px">${ico('alert', 14)} ${esc(u.lastFailure)}</div>` : '')
         + (u.updateAvailable ? `<div class="row wrap" style="margin-top:12px"><button class="btn pri" id="updDesk">${ico('monitor', 14)}Update the Windows app to ${esc(u.latest)}</button><span class="small muted">Downloads the release zip (${(u.desktopSize / 1048576).toFixed(1)} MB), replaces the app files and restarts the companion. Settings stay.</span></div><div class="small" id="updDeskOut" style="margin-top:8px"></div>` : '')
-        + (u.notes ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">What's new in v${esc(u.latest)}</div><div class="updnotes">${esc(plainNotes(u.notes.trim()))}</div></div>` : '')
+        + (u.notes ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">What's new in v${esc(u.latest)}</div><div class="updnotes">${lightNotes(u.notes.trim())}</div></div>` : '')
         + `<div class="sect" style="margin-top:18px"><h2>Phone app (GeminiDeck)</h2><div class="small muted" style="margin-bottom:10px;line-height:1.5">The latest release APK is installed on the phone over the USB cable. Plug the phone in with USB debugging on. If the old app was signed with a different key, it is removed first, then the display is opened and paired again.</div>`
         + `<div class="row wrap"><button class="btn" id="updPhone" ${phone && phone.connected ? '' : 'disabled'}>${ico('phone', 14)}${u.updateAvailable ? 'Update phone APK on the phone' : 'Install phone APK on the phone'}</button><span class="small muted">${phone && phone.connected ? esc((phone.model || 'Phone') + ' connected over USB') : esc((phone && phone.problem) || 'No phone connected over USB')} · <a href="#deck" style="color:var(--red2)">Deck control</a></span></div><div id="updPhoneOut" style="margin-top:10px"></div></div>`;
       $('#updCheck').onclick = () => loadUpdates(true);
@@ -808,15 +808,22 @@
           toast(r.message || (r.ok ? 'Installed' : 'Phone update failed'), r.ok);
         } catch (e) { out.innerHTML = `<div class="small" style="color:#ff8a96">✗ ${esc(e.message)}</div>`; }
         pb.disabled = false; pb.innerHTML = ico('phone', 14) + 'Install phone APK on the phone';
+        loadUpdates(false); // refresh the phone connected state after the install
       };
     }
+    // Refreshes both the release check and the phone state every time the tab is used or Check again is clicked.
+    // A newer refresh wins; the phone refresh is never skipped because a check is still running.
+    let updSeq = 0;
     async function loadUpdates(force) {
-      if (updBusy) return; updBusy = true;
+      const seq = ++updSeq;
       try {
         const [u, phone] = await Promise.all([GPC.api('/api/updates/check' + (force ? '?force=true' : '')), GPC.api('/api/phone').catch(() => null)]);
+        if (seq !== updSeq) return;
         drawUpdates(u, phone);
-      } catch (e) { const el = $('#updBody'); if (el) el.innerHTML = `<div class="notice">Could not check for updates: ${esc(e.message)}</div>`; }
-      updBusy = false;
+      } catch (e) {
+        if (seq !== updSeq) return;
+        const el = $('#updBody'); if (el) el.innerHTML = `<div class="notice">Could not check for updates: ${esc(e.message)}</div>`;
+      }
     }
     if (startTab === 'Updates') loadUpdates(false);
   };

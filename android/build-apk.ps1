@@ -22,7 +22,7 @@ $man = (Get-Content "$src\AndroidManifest.xml" -Raw) -replace '<manifest ', '<ma
 
 & "$bt\aapt2.exe" compile --dir "$src\res" -o "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 compile failed' }
 & "$bt\aapt2.exe" link -I $jar --manifest "$tmp\AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 35 `
-    --version-code 9 --version-name 1.3.1 --java "$tmp\gen" -o "$tmp\base.apk" "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 link failed' }
+    --version-code 10 --version-name 1.3.2 --java "$tmp\gen" -o "$tmp\base.apk" "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 link failed' }
 
 $java = Get-ChildItem "$src\java", "$tmp\gen" -Recurse -Filter *.java | ForEach-Object FullName
 & javac -source 17 -target 17 -nowarn -classpath $jar -d "$tmp\classes" @java; if ($LASTEXITCODE) { throw 'javac failed' }
@@ -32,7 +32,7 @@ $classes = Get-ChildItem "$tmp\classes" -Recurse -Filter *.class | ForEach-Objec
 Push-Location "$tmp\dex"; & jar uf "$tmp\base.apk" classes.dex; Pop-Location
 & "$bt\zipalign.exe" -f -p 4 "$tmp\base.apk" "$tmp\aligned.apk"; if ($LASTEXITCODE) { throw 'zipalign failed' }
 
-$ks = Join-Path $root 'signing\deck.keystore'
+$ks = Join-Path $root 'signing\deck.keystore'  # android/signing/deck.keystore
 if (-not (Test-Path $ks)) {
     New-Item -ItemType Directory -Force (Split-Path $ks) | Out-Null
     & keytool -genkeypair -keystore $ks -storepass android -keypass android -alias deck -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Gemini Deck' | Out-Null
