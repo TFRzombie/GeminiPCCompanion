@@ -47,6 +47,9 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         setContentView(web);
+        // Software rendering: avoids the WebView GPU thread crash (SIGTRAP in Chrome_InProcGp)
+        // that closes the display on some phones after a few minutes.
+        web.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         fullscreen();
 
         WebSettings s = web.getSettings();

@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GeminiPCCompanion</AssemblyName>
-    <Version>1.3.2</Version>
+    <Version>1.3.3</Version>
     <RootNamespace>Companion</RootNamespace>
     <OutputType>Exe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>

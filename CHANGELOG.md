@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3 - 2026-12-19
+
+- Gemini Deck phone app: the display no longer closes after a few minutes. The app now uses software rendering for its web view. This avoids a WebView GPU crash (SIGTRAP in the `Chrome_InProcGp` thread) that closed the app on some phones, including the Motorola edge.
+- Windows app version 1.3.3; Android app 1.3.3 (version code 11).
+
 ## 1.3.2 - 2026-12-19
 
 - Settings → Updates: release notes show with light formatting. Headings and **bold** text show as bold, *italic* as italic, code in a small box, bullets with `• `, and links are clickable. No raw Markdown signs are shown.

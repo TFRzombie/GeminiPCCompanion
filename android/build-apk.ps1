@@ -22,7 +22,7 @@ $man = (Get-Content "$src\AndroidManifest.xml" -Raw) -replace '<manifest ', '<ma
 
 & "$bt\aapt2.exe" compile --dir "$src\res" -o "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 compile failed' }
 & "$bt\aapt2.exe" link -I $jar --manifest "$tmp\AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 35 `
-    --version-code 10 --version-name 1.3.2 --java "$tmp\gen" -o "$tmp\base.apk" "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 link failed' }
+    --version-code 11 --version-name 1.3.3 --java "$tmp\gen" -o "$tmp\base.apk" "$tmp\res.zip"; if ($LASTEXITCODE) { throw 'aapt2 link failed' }
 
 $java = Get-ChildItem "$src\java", "$tmp\gen" -Recurse -Filter *.java | ForEach-Object FullName
 & javac -source 17 -target 17 -nowarn -classpath $jar -d "$tmp\classes" @java; if ($LASTEXITCODE) { throw 'javac failed' }
