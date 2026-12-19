@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.4 - 2026-12-19
+
+- Phone over USB: when several USB devices are connected (for example the phone and a Quest headset), the companion now picks the Motorola phone instead of the first device. If no Motorola phone is found, it uses the first device as before. One-click phone setup, phone internet, the USB display link and the phone APK update all use the picked phone.
+- Settings → Updates: the Phone app section shows the device that the phone update will use, with its model and serial number.
+- Windows app version 1.3.4; Android app 1.3.4 (version code 12).
+
 ## 1.3.3 - 2026-12-19
 
 - Gemini Deck phone app: the display no longer closes after a few minutes. The app now uses software rendering for its web view. This avoids a WebView GPU crash (SIGTRAP in the `Chrome_InProcGp` thread) that closed the app on some phones, including the Motorola edge.
