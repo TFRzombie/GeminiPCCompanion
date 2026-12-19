@@ -793,6 +793,13 @@
             try {
               const c = await GPC.api('/api/updates/check');
               if (c && c.latest && c.current === c.latest) { toast('Updated to version ' + c.latest, true); location.hash = 'settings?tab=Updates'; route(); try { await GPC.start(); } catch { } return; }
+              // The helper wrote update-result.json after a failed file copy: show it now, not after a timeout.
+              if (c && c.lastFailure) {
+                out.innerHTML = `<span style="color:#ff8a96">${esc(c.lastFailure)}</span>`;
+                toast('The update did not finish', false);
+                db.disabled = false; db.innerHTML = ico('monitor', 14) + 'Update the Windows app to ' + esc(u.latest);
+                return;
+              }
             } catch { /* the companion is still restarting */ }
           }
           out.textContent = 'The companion is taking longer than expected. Refresh this page in a moment.'; db.disabled = false;

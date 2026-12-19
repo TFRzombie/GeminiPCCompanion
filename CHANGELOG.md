@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6 - 2026-12-19
+
+- Settings → Updates: during a Windows app update, the wait loop now stops as soon as the update helper reports a failed file copy. It shows the failure notice and turns the update button back on right away, instead of waiting about two minutes and then showing a timeout.
+- Windows app version 1.3.6; Android app 1.3.6 (version code 14).
+
 ## 1.3.5 - 2026-12-19
 
 - Phone USB display: new auto-relaunch watch. When the phone was set up with the USB cable and the Gemini Deck app is not running (for example after a crash), the companion opens the display again by itself. It checks every 10 seconds and waits 30 seconds between reopen tries. Settings stay the same.
