@@ -120,7 +120,8 @@ public sealed class PhoneLink : BackgroundService
         return m.Success ? m.Groups[1].Value : null;
     }
 
-    private DateTimeOffset _reverseAt;
+    private DateTimeOffset _reverseAt, _deckCheckAt, _deckRelaunchAt;
+    private bool _deckMissing;
     /// <summary>adb reverse is lost when the cable is replugged; put it back.</summary>
     private async Task KeepReverse(Status st)
     {
@@ -129,6 +130,41 @@ public sealed class PhoneLink : BackgroundService
         var port = _cfg.Current.Server.Port;
         var list = (await Adb($"-s {st.Serial} reverse --list")).Text;
         if (!list.Contains($"tcp:{port}")) await Adb($"-s {st.Serial} reverse tcp:{port} tcp:{port}");
+    }
+
+    /// <summary>
+    /// Auto-relaunch watch for the phone display: when the phone was set up over USB and the Gemini Deck
+    /// app is not running (for example after a crash), open it again. Checks every 10 s and waits 30 s
+    /// between reopen tries, so a fast crash loop cannot flood adb. Settings stay the same.
+    /// </summary>
+    private async Task KeepDeckApp(Status st)
+    {
+        if (!_cfg.Current.Phone.UsbDisplay || st.Serial == null) return;
+        if ((DateTimeOffset.Now - _deckCheckAt).TotalSeconds < 10) return;
+        _deckCheckAt = DateTimeOffset.Now;
+        var pid = (await Adb($"-s {st.Serial} shell pidof {AppPackage}")).Text.Trim();
+        if (pid.Length > 0) { _deckMissing = false; return; }
+        if ((DateTimeOffset.Now - _deckRelaunchAt).TotalSeconds < 30) return;
+        _deckRelaunchAt = DateTimeOffset.Now;
+        var installed = (await Adb($"-s {st.Serial} shell pm list packages {AppPackage}")).Text.Contains(AppPackage);
+        if (!installed)
+        {
+            if (!_deckMissing) Log.Info("USB display watch: the Gemini Deck app is not installed on the phone, so it cannot be reopened");
+            _deckMissing = true;
+            return;
+        }
+        _deckMissing = false;
+        var port = _cfg.Current.Server.Port;
+        var url = $"http://localhost:{port}/display/";
+        var open = await Adb($"-s {st.Serial} shell am start -n {AppPackage}/.MainActivity -d '{url}'");
+        if (open.Clean)
+        {
+            Log.Info("Deck display was closed; opened it again on the phone");
+            await Task.Delay(2000); // the app can reset rotation as it opens; set it again
+            await Adb($"-s {st.Serial} shell settings put system accelerometer_rotation 0");
+            await Adb($"-s {st.Serial} shell settings put system user_rotation 1");
+        }
+        else Log.Warn("Could not reopen the Deck display on the phone: " + open.Why);
     }
 
     public sealed record Status(bool AdbFound, string? AdbPath, bool Connected, string? Serial, string? Model, string? Android, int? Battery, bool Charging,
@@ -288,6 +324,7 @@ public sealed class PhoneLink : BackgroundService
                 if (st.Connected)
                 {
                     await KeepReverse(st);
+                    await KeepDeckApp(st);
                     var mayRetry = (DateTimeOffset.Now - _lastFail).TotalMinutes >= 2;
                     if (mode == "on" && !st.Tethering && mayRetry) await SetTether(true, "always on");
                     else if (mode == "off" && st.Tethering && _ours) { _autoOn = false; await SetTether(false, "mode set to off"); }

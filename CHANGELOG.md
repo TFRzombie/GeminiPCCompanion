@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.5 - 2026-12-19
+
+- Phone USB display: new auto-relaunch watch. When the phone was set up with the USB cable and the Gemini Deck app is not running (for example after a crash), the companion opens the display again by itself. It checks every 10 seconds and waits 30 seconds between reopen tries. Settings stay the same.
+- Windows app version 1.3.5; Android app 1.3.5 (version code 13).
+
 ## 1.3.4 - 2026-12-19
 
 - Phone over USB: when several USB devices are connected (for example the phone and a Quest headset), the companion now picks the Motorola phone instead of the first device. If no Motorola phone is found, it uses the first device as before. One-click phone setup, phone internet, the USB display link and the phone APK update all use the picked phone.
