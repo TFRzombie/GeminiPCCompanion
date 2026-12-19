@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.11 - 2026-12-19
+
+- Desktop update: the zip hash check is now required. If a release has no `GeminiPCCompanion-win-x64.zip.sha256` file, the update stops and changes nothing instead of skipping the check. The log says why.
+- Settings → Updates: bold with double underscores (`__text__`) now needs a word boundary, like the other marks. Normal text like `x__y and done__` is no longer made bold; the underscores are removed instead.
+- Windows app version 1.3.11; Android app 1.3.11 (version code 19).
+
 ## 1.3.10 - 2026-12-19
 
 - README: new section **Screen burn-in protection and display look**. It says how the protection works and where to turn it off (Display → Themes & motion).

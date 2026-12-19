@@ -352,10 +352,7 @@ public sealed class Updates : IHostedService
     private static async Task<string?> VerifyZipHashAsync(string zip, string? hashUrl)
     {
         if (hashUrl == null)
-        {
-            Log.Warn("Desktop update: the release has no zip hash file, so the download was not checked");
-            return null;
-        }
+            return "The release has no zip hash file, so the update file could not be checked.";
         string text;
         using (var r = await Http.GetAsync(hashUrl)) { r.EnsureSuccessStatusCode(); text = await r.Content.ReadAsStringAsync(); }
         var expected = (text.Trim().Split(new[] { ' ', '\t', '\r', '\n', '*' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "");

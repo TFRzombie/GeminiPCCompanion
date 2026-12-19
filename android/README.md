@@ -4,6 +4,8 @@ A full-screen, always-on window onto the companion's mini display. It loads the 
 the USB cable (`http://localhost:8787/display/`, linked by the PC's **Set up** button in **Deck control**) or from a home
 network address you type in. It keeps the screen on, hides the system bars, and stays in landscape.
 The microphone is only used when the display asks for it (tap to talk), and Android asks you first.
+Screen burn-in protection is on by default: the whole picture moves a few pixels every minute. Turn it
+off in the PC app under **Display → Themes & motion → Screen burn-in protection**.
 
 ## Install it on your phone (no building)
 

@@ -721,7 +721,7 @@
         const codes = [];
         let t = esc(s).replace(/`([^`]+)`/g, (_, c) => '\u0000' + (codes.push('<code>' + c + '</code>') - 1) + '\u0000');
         t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-          .replace(/__([^_]+)__/g, '<b>$1</b>')
+          .replace(/(^|[\s(])__([^_\n]+)__(?=$|[\s.,;:!?)])/g, '$1<b>$2</b>')
           .replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
           .replace(/(^|\s)_([^_\n]+)_(?=[\s.,;:!?)]|$)/g, '$1<i>$2</i>')
           .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:var(--red2)">$1</a>')
