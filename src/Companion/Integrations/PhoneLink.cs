@@ -142,8 +142,8 @@ public sealed class PhoneLink : BackgroundService
         if (!_cfg.Current.Phone.UsbDisplay || st.Serial == null) return;
         if ((DateTimeOffset.Now - _deckCheckAt).TotalSeconds < 10) return;
         _deckCheckAt = DateTimeOffset.Now;
-        var pid = (await Adb($"-s {st.Serial} shell pidof {AppPackage}")).Text.Trim();
-        if (pid.Length > 0) { _deckMissing = false; return; }
+        var pid = (await Adb($"-s {st.Serial} shell pidof {AppPackage} || echo none")).Text.Trim();
+        if (pid.Length > 0 && pid != "none") { _deckMissing = false; return; }
         if ((DateTimeOffset.Now - _deckRelaunchAt).TotalSeconds < 30) return;
         _deckRelaunchAt = DateTimeOffset.Now;
         var installed = (await Adb($"-s {st.Serial} shell pm list packages {AppPackage}")).Text.Contains(AppPackage);
@@ -173,30 +173,30 @@ public sealed class PhoneLink : BackgroundService
     private string? _lastAction;
     private int _adbCrashes; private DateTimeOffset _adbPauseUntil;
     private DateTimeOffset _detailsAt; private (int? level, bool charging, string? carrier, string? ntype, string funcs) _details;
-    private string? _model, _android, _serialCached;
-    private string? _pickKey, _pickSerial;
+    private string? _model, _android, _serialCached, _pickLogged;
+
+    /// <summary>One line of "adb devices -l": serial, state (device, unauthorized, …) and the model reported in the list.</summary>
+    private sealed record UsbDev(string Serial, string State, string Model);
+    private static bool IsMotorola(string model) => model.Contains("moto", StringComparison.OrdinalIgnoreCase);
+    private static bool IsHeadset(string model) => new[] { "quest", "oculus", "pico", "vive", "meta" }.Any(h => model.Contains(h, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Picks the USB device to use when more than one is connected (for example the phone and a Quest headset):
-    /// the Motorola phone if one is connected, otherwise the first device. The choice is cached until the
-    /// list of connected devices changes.
+    /// Reads "adb devices -l" and returns the whole list. The model comes from the list itself, so it is known
+    /// even when the phone is unauthorized and cannot answer shell commands yet.
     /// </summary>
-    private async Task<string> PickDevice(List<string> serials)
+    private static List<UsbDev> ParseDevices(string text)
     {
-        var key = string.Join("|", serials);
-        if (key == _pickKey && _pickSerial != null && serials.Contains(_pickSerial)) return _pickSerial;
-        _pickKey = key;
-        string? moto = null;
-        foreach (var s in serials)
+        var list = new List<UsbDev>();
+        foreach (var raw in text.Split('\n').Skip(1))
         {
-            var maker = (await Adb($"-s {s} shell getprop ro.product.manufacturer")).Text;
-            var model = (await Adb($"-s {s} shell getprop ro.product.model")).Text;
-            if ((maker + " " + model).Contains("moto", StringComparison.OrdinalIgnoreCase)) { moto = s; break; }
+            var line = raw.Trim();
+            if (line.Length == 0) continue;
+            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;
+            var model = parts.Skip(2).FirstOrDefault(p => p.StartsWith("model:", StringComparison.Ordinal))?[@"model:".Length..].Replace('_', ' ') ?? "";
+            list.Add(new(parts[0], parts[1], model));
         }
-        _pickSerial = moto ?? serials[0];
-        if (serials.Count > 1)
-            Log.Info($"Several USB devices connected; using {_pickSerial} for the phone ({(moto != null ? "Motorola phone" : "no Motorola phone found")})");
-        return _pickSerial;
+        return list;
     }
 
     public string? AdbExe
@@ -286,14 +286,33 @@ public sealed class PhoneLink : BackgroundService
         if (exe == null)
             return Latest = new(false, null, false, null, null, null, null, false, null, null, tif != null, tif?.Name, tetherNet, mode, _autoOn,
                 "adb (Android platform tools) is not installed, so the PC can't talk to the phone over USB.", _lastAction);
-        var devices = (await Adb("devices")).Text;
-        var lines = devices.Split('\n').Skip(1).Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        var online = lines.Where(l => l.EndsWith("\tdevice")).Select(l => l.Split('\t')[0]).ToList();
-        var unauthorized = lines.Any(l => l.EndsWith("unauthorized"));
-        if (online.Count == 0)
-            return Latest = new(true, exe, false, null, null, null, null, false, null, null, tif != null, tif?.Name, tetherNet, mode, _autoOn,
-                unauthorized ? "The phone is asking to allow USB debugging. Unlock it and tap Allow." : "No phone connected over USB (or USB debugging is off).", _lastAction);
-        var serial = online.Count == 1 ? online[0] : await PickDevice(online);
+        var devices = ParseDevices((await Adb("devices -l")).Text);
+        var online = devices.Where(d => d.State == "device").ToList();
+        // Pick the phone, never a VR headset: a connected Motorola phone first, then any other non-headset device.
+        var picksPhone = online.FirstOrDefault(d => IsMotorola(d.Model)) ?? online.FirstOrDefault(d => !IsHeadset(d.Model));
+        if (picksPhone == null)
+        {
+            string problem;
+            if (devices.Any(d => d.State == "unauthorized" && !IsHeadset(d.Model)))
+                problem = "The phone is asking to allow USB debugging. Unlock it and tap Allow.";
+            else if (online.Any(d => IsHeadset(d.Model)))
+                problem = "Only a VR headset is connected over USB. Connect an Android phone with USB debugging on.";
+            else if (devices.Any(d => d.State == "unauthorized"))
+                problem = "The phone is asking to allow USB debugging. Unlock it and tap Allow.";
+            else
+                problem = "No phone connected over USB (or USB debugging is off).";
+            return Latest = new(true, exe, false, null, null, null, null, false, null, null, tif != null, tif?.Name, tetherNet, mode, _autoOn, problem, _lastAction);
+        }
+        var serial = picksPhone.Serial;
+        if (online.Count > 1 || devices.Count > 1)
+        {
+            var pickKey = serial + "|" + string.Join(",", devices.Select(d => d.Serial + ":" + d.State));
+            if (pickKey != _pickLogged)
+            {
+                _pickLogged = pickKey;
+                Log.Info($"Several USB devices connected; using {serial} ({picksPhone.Model.Replace("  ", " ").Trim()}) for the phone");
+            }
+        }
         if (serial != _serialCached) { _serialCached = serial; _model = (await Adb($"-s {serial} shell getprop ro.product.model")).Text; _android = (await Adb($"-s {serial} shell getprop ro.build.version.release")).Text; _detailsAt = default; }
         // Battery, carrier and USB mode change slowly: read them every 30 s (and right after we change tethering),
         // not on every 5 s pass, so adb is started far less often.

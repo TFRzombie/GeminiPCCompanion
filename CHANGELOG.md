@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.7 - 2026-12-19
+
+- Phone over USB: the phone state and the phone APK update now pick the phone from the `adb devices -l` list itself, by model, and never use a VR headset as the phone. A Motorola phone is picked first; otherwise the first connected device that is not a headset. If only a Quest headset is connected, or the phone is asking to allow USB debugging, the app shows that notice instead of falling back to the headset.
+- The auto-relaunch watch no longer writes a warning in the log when the Deck app is closed (the `pidof` check now succeeds with an empty answer).
+- Windows app version 1.3.7; Android app 1.3.7 (version code 15).
+
 ## 1.3.6 - 2026-12-19
 
 - Settings → Updates: during a Windows app update, the wait loop now stops as soon as the update helper reports a failed file copy. It shows the failure notice and turns the update button back on right away, instead of waiting about two minutes and then showing a timeout.
